@@ -30,7 +30,6 @@ grafico.diferencia.critica <- resultados.generos %>%
     ),
     size = 3
   ) +
-  coord_flip() +
   geom_hline(yintercept = 0) +
   scale_fill_gradient2(
     low = "#B22222",
@@ -39,14 +38,14 @@ grafico.diferencia.critica <- resultados.generos %>%
     midpoint = 0
   ) +
   labs(
-    title = "Consenso entre crítica y audiencia por género",
+    title = "Diferencia entre promedios de IMDb y Metascore por género",
     x = NULL,
     y = "diferencia = IMDb - MetaScore/10"
   ) +
   coord_flip(
     clip = "off"
   ) +
-
+  
   scale_y_continuous(
     limits = c(
       min(resultados.generos$diferencia.critica) - 0.2,
@@ -130,9 +129,9 @@ grafico.duracion <- indicadores.duracion %>%
     high = "#A64B43"
   ) +
   scale_y_continuous(
-    breaks = seq(5, 10, 1)
+    breaks = seq(0, 10, 2)
   ) +
-  coord_cartesian(ylim = c(5, 10.5)) +
+  coord_cartesian(ylim = c(0, 10.5)) +
   labs(
     title = "Calificación IMDb promedio según duración",
     subtitle = "n = Cantidad de películas por rango",
