@@ -47,11 +47,7 @@ El conjunto de datos contiene 1000 películas seleccionadas por su calificación
 
 ## Objetivo general
 
-Identificar qué características de las películas (género, duración,
-década de lanzamiento, etc.) se asocian con el éxito en la calificación
-del público, la valoración de la crítica y la taquilla, mediante un
-análisis descriptivo y de correlación de las 1000 películas mejor
-calificadas en IMDb.
+Analizar las características de las películas incluidas en el conjunto de datos de IMDb, mediante técnicas descriptivas y de correlación, para identificar patrones en sus géneros, duración, décadas de estreno, sinopsis, dirección y reparto, y explorar su relación con las valoraciones del público, la crítica especializada y los ingresos en taquilla.
 
 ## Metodología
 
@@ -79,8 +75,7 @@ source("01_funciones_auxiliares.R")
 
 ```
 
-Luego, se importó el dataset a partir de un archivo `.csv`, mediante la
-librería `readr`.
+Los datos se importaron desde un archivo CSV.
 
 ```{r}
 
@@ -96,11 +91,9 @@ La base contiene el título, año de estreno, clasificación, duración, género
 
 Se preparó una copia de la base original para facilitar el análisis.
 
-**1. Se elimina la columna `poster`**
+**1. Se elimina el enlace al póster**
 
-La variable `Poster_Link` contiene únicamente el enlace a la imagen del
-póster de cada película. Por lo que no aporta un valor cuantitativo o
-categórico relevante para los análisis planteados en este avance.
+Se excluyó el enlace al póster, pues no se utiliza en los análisis.
 
 ```{r}
 
@@ -109,12 +102,9 @@ df <- df.original %>%
 
 ```
 
-**2. Se crea una columna `id` según el rating**
+**2. Se crea un identificador por película**
 
-Se agrega una variable `id` con valores consecutivos para identificar de
-manera única cada fila del `dataframe`. Se presenta de mayor a menor
-calificación IMDb. De esta forma, el `id` permite referenciar
-con mayor facilidad cada observación durante la manipulación de datos.
+Se asignó un identificador consecutivo a cada fila, para distinguir películas incluso si comparten título. En el conjunto original, las filas están ordenadas de mayor a menor calificación IMDb, por lo que el identificador sigue ese orden; varias películas comparten calificación. El identificador conserva el orden original y no representa una posición única de calificación.
 
 ```{r}
 
@@ -126,12 +116,7 @@ df <- df %>%
 
 **3. Se ajustan las clases de datos**
 
-Las variables `IMDB_Rating`, `Meta_score`, `Runtime` y `Gross`
-representan datos numéricos y serán utilizadas posteriormente para
-realizar operaciones estadísticas. Por ello, se convierten explícitamente a clase de datos `numeric` para el
-rating y no perder decimales e `integer` para los demás, pues no
-contienen decimales y se ahorra espacio en memoria, con el fin de
-garantizar que R las reconozca como variables cuantitativas.
+Se prepararon como variables numéricas las calificaciones, la duración, los ingresos y el año de estreno. La calificación IMDb conserva sus decimales. Se corrigió el año de estreno de *Apollo 13* a 1995 con base en IMDb (s. f.).
 
 ```{r}
 
@@ -143,8 +128,9 @@ df <- df %>%
          Released_Year = as.integer(Released_Year)
          )
 
-df$Released_Year[which(is.na(df$Released_Year))] <- 1995
-#Dato extraído de internet IMDb
+# Corrige únicamente el año de Apollo 13, verificado en IMDb.
+df <- df %>%
+  mutate(Released_Year = if_else(Series_Title == "Apollo 13" & is.na(Released_Year), 1995L, Released_Year))
 
 
 ```
@@ -175,13 +161,12 @@ Para evaluar la sensibilidad del orden se contrastaron los resultados con $k = 1
 
 ### Análisis exploratorio
 
-Para empezar, se muestran las características principales del
-`dataframe` orginal, señalando la totalidad de películas, registros,
-cantidad de variables, distribución de géneros y directores y un rango
-en años de lanzamiento.
+La @tbl-base resume las características del conjunto original. Las tablas siguientes presentan los géneros y directores con mayor presencia, una muestra de películas y los valores faltantes. Fuente de todas las tablas y figuras: elaboración propia con datos de Kotal (2022), salvo indicación distinta.
 
 ```{r}
 #| echo: false
+#| label: tbl-base
+#| tbl-cap: "Características del conjunto de datos. Fuente: Kotal (2022)."
 
 n_filas <- nrow(df.original)
 n_columnas <- ncol(df.original)
@@ -242,8 +227,12 @@ data.frame(
 
 #### Géneros más comunes
 
+La @tbl-generos muestra que una película puede pertenecer a más de un género.
+
 ```{r}
 #| echo: false
+#| label: tbl-generos
+#| tbl-cap: "Géneros más frecuentes en el conjunto original. Fuente: Kotal (2022)."
 
 generos <- strsplit(
   as.character(df.original$Genre),
@@ -270,8 +259,12 @@ que puede ser contabilizada en varias categorías.*
 
 #### Directores con mayor lanzamiento de películas en el conjunto estudiado
 
+La @tbl-directores presenta los cinco directores con más películas en la selección.
+
 ```{r}
 #| echo: false
+#| label: tbl-directores
+#| tbl-cap: "Directores con más películas en la selección. Fuente: Kotal (2022)."
 
 directores <- df.original %>%
   filter(!is.na(Director), Director != "") %>%
@@ -285,11 +278,11 @@ knitr::kable(
 )
 ```
 
-Seguidamente, se inspecciona el `dataframe` brevemente, mostrando una
-selección de datos de las primeras 5 filas y un resumen de los
-contenidos y sus calificaciones.
+La @tbl-muestra presenta las primeras cinco películas y algunas de sus variables.
 
 ```{r}
+#| label: tbl-muestra
+#| tbl-cap: "Muestra de cinco películas del conjunto de datos. Fuente: Kotal (2022)."
 
 df.original %>%
   select(Series_Title, Released_Year, Genre, IMDB_Rating, Meta_score) %>%
@@ -312,9 +305,11 @@ columnas. Las otras variables incluyen datos como: el director, las
 principales estrellas, taquilla, la descripción, duración,
 certificación, etc.* ]{style="font-size: 0.8em;"}
 
-Cantidad de observaciones `NA` por cada columna de `df`.
+La @tbl-faltantes muestra las variables con observaciones faltantes después de la preparación.
 
 ```{r}
+#| label: tbl-faltantes
+#| tbl-cap: "Valores faltantes por variable. Fuente: Kotal (2022)."
 
 na.columnas <- df %>% 
                 is.na() %>% 
@@ -351,11 +346,11 @@ promedio.taquilla <- mean(df$Gross, na.rm = TRUE)/1e6
 
 ```
 
-Se exploraron algunos de los promedios de calificaciones entre el público y
-la crítica, así como su correlación. Además incluimos los promedios de
-duración y de taquilla:
+La @tbl-indicadores resume promedios y la correlación entre público y crítica. La asociación lineal de 0,27 se calculó con 843 pares completos y es positiva, pero débil; no implica causalidad.
 
 ```{r}
+#| label: tbl-indicadores
+#| tbl-cap: "Indicadores descriptivos iniciales. Fuente: Kotal (2022)."
 
 indicadores <- tibble(
   Indicador = c("Promedio IMDb (0–10)",
@@ -374,9 +369,31 @@ knitr::kable(indicadores,
 
 ### Resultados de la metodología
 
-Se analizan varios factores que podrían determinar la popularidad o
-afectar su calificación. Iniciamos analizando la duración y cuales
-promedios tienen una calificación más alta.
+Se comparan las películas por década de estreno y duración. La @tbl-decadas muestra que las décadas de 2000 y 2010 reúnen 237 y 242 películas, respectivamente. Esto describe la composición de la selección, no la proporción de todas las películas producidas en cada década. La década de 2020 contiene solo seis registros, por lo que su promedio debe interpretarse con cautela.
+
+```{r}
+#| label: tbl-decadas
+#| tbl-cap: "Películas y calificación IMDb por década de estreno. Fuente: Kotal (2022)."
+
+# Agrupa los estrenos por década y resume el número y la calificación media.
+resumen.decadas <- df %>%
+  filter(!is.na(Released_Year)) %>%
+  mutate(decada = (Released_Year %/% 10) * 10) %>%
+  group_by(decada) %>%
+  summarise(
+    peliculas = n(),
+    imdb = mean(IMDB_Rating, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(imdb = round(imdb, 2))
+
+knitr::kable(
+  resumen.decadas,
+  col.names = c("Década", "Películas", "IMDb promedio")
+)
+```
+
+La década describe el año de estreno de las películas seleccionadas; no permite determinar por sí sola las causas de su valoración.
 
 ```{r}
 duracion_calificacion <- df.original %>%
@@ -403,9 +420,11 @@ duracion_calificacion <- df.original %>%
   )
 ```
 
-Dicho análisis se ve en este cuadro
+La @tbl-duracion compara las calificaciones medias por rango de duración.
 
 ```{r}
+#| label: tbl-duracion
+#| tbl-cap: "Calificación IMDb promedio por rango de duración. Fuente: Kotal (2022)."
 indicadores.duracion <- tibble(
   Rango = duracion_calificacion$Rango_duracion,
   Cantidad = duracion_calificacion$Cantidad_peliculas,
@@ -495,25 +514,38 @@ sensibilidad.actores <- df.actors.directors %>%
 
 ```
 
-```{r}
+Las @tbl-actores-imdb y @tbl-actores-ingresos presentan los primeros intérpretes listados según sus promedios ajustados.
 
-# Tabla de protagonistas por calificación
+```{r}
+#| label: tbl-actores-imdb
+#| tbl-cap: "Intérpretes con mayor promedio ajustado IMDb. Fuente: Kotal (2022)."
+
+# Tabla de intérpretes por calificación.
 actors.grouping |>
     select(protagonist, n, mean.rating) |>
     arrange(desc(mean.rating)) |>
     head(3) |>
     kable(
-        col.names = c("Protagonista", "Películas", "IMDb Promedio Ajustado"),
+        digits = 2,
+        col.names = c("Intérprete", "Películas", "IMDb ajustado"),
         caption = "Los tres protagonistas con mayor calificación promedio en IMDb"
     )
 
-# Tabla de protagonistas por ingreso
+```
+
+```{r}
+#| label: tbl-actores-ingresos
+#| tbl-cap: "Intérpretes con mayores ingresos ajustados, en millones. Fuente: Kotal (2022)."
+
+# Expresa los ingresos ajustados en millones de dólares.
 actors.grouping |>
+    mutate(mean.revenue = mean.revenue / 1e6) |>
     select(protagonist, n, mean.revenue) |>
     arrange(desc(mean.revenue)) |>
     head(3) |>
     kable(
-        col.names = c("Protagonista", "Películas","Ingresos Generados Promedio Ajustados"),
+        digits = 2,
+        col.names = c("Intérprete", "Películas", "Ingresos ajustados (millones)"),
         caption = "Los tres protagonistas con mayores ingresos generados en promedio"
     )
 
@@ -523,25 +555,38 @@ Entre las películas incluidas en este análisis, Elijah Wood, Tim Robbins y Mar
 
 Aunque se aplicó un ajuste, algunas posiciones se basan en una sola película. Al aumentar el peso del promedio general de $k = 4$ a $k = 10$, Tim Robbins deja de figurar entre los tres primeros por IMDb, mientras que Daisy Ridley permanece entre los tres primeros por ingresos. Esto muestra que el orden depende tanto del parámetro elegido como del número de películas.
 
-```{r}
+Las @tbl-direc-imdb y @tbl-direc-ingresos muestran los resultados equivalentes para directores.
 
-# Tabla de directores por calificación
+```{r}
+#| label: tbl-direc-imdb
+#| tbl-cap: "Directores con mayor promedio ajustado IMDb. Fuente: Kotal (2022)."
+
+# Tabla de directores por calificación.
 directors.grouping |>
     select(director, n, mean.rating) |>
     arrange(desc(mean.rating)) |>
     head(3) |>
     kable(
-        col.names = c("Director", "Películas","IMDb Promedio Ajustado"),
+        digits = 2,
+        col.names = c("Director", "Películas", "IMDb ajustado"),
         caption = "Los tres directores con mayor calificación promedio en IMDb"
     )
 
-# Tabla de directores por ingreso
+```
+
+```{r}
+#| label: tbl-direc-ingresos
+#| tbl-cap: "Directores con mayores ingresos ajustados, en millones. Fuente: Kotal (2022)."
+
+# Expresa los ingresos ajustados en millones de dólares.
 directors.grouping |>
+    mutate(mean.revenue = mean.revenue / 1e6) |>
     select(director, n,mean.revenue) |>
     arrange(desc(mean.revenue)) |>
     head(3) |>
     kable(
-        col.names = c("Director", "Películas", "Ingresos Generados Promedio Ajustados"),
+        digits = 2,
+        col.names = c("Director", "Películas", "Ingresos ajustados (millones)"),
         caption = "Los tres directores con mayores ingresos generados en promedio"
     )
 
@@ -571,6 +616,18 @@ La @fig-duracion compara las calificaciones medias por duración. Las categoría
 grafico.duracion
 ```
 
+La @fig-generos-anexo muestra la presencia de géneros y la media IMDb correspondiente; no permite inferir preferencias generales fuera de la selección. Entre las 843 películas con Metascore, drama es el género más frecuente, seguido de comedia y aventura. Una película puede pertenecer a varios géneros, por lo que los porcentajes no son aditivos.
+
+```{r}
+#| label: fig-generos-anexo
+#| fig-cap: "Géneros más frecuentes y calificación IMDb promedio. Fuente: elaboración propia con datos de Kotal (2022)."
+#| fig-width: 7
+#| fig-height: 3.5
+
+# Presenta la proporción de películas y el promedio IMDb por género.
+grafico.gen.representativos
+```
+
 La @fig-critica muestra diferencias entre los promedios de IMDb y Metascore convertido a una escala de 0 a 10. Estas diferencias describen las películas con Metascore disponible y no implican que ambas escalas midan exactamente lo mismo.
 
 ```{r}
@@ -586,9 +643,11 @@ grafico.diferencia.critica
 ### Trama de las películas
 
 
-Entre los pares seleccionados aparecen palabras relacionadas con la guerra, las relaciones familiares, el amor, las acusaciones de asesinato y los agentes secretos. Estas coincidencias sugieren posibles temas de las sinopsis, pero dos palabras no describen por completo la trama de una película ni identifican por sí solas un conflicto histórico concreto.
+La @tbl-pares presenta pares seleccionados relacionados con la guerra, las relaciones familiares, el amor, las acusaciones de asesinato y los agentes secretos. Estas coincidencias sugieren posibles temas, pero no describen por completo la trama ni identifican por sí solas un conflicto histórico concreto.
 
 ```{r}
+#| label: tbl-pares
+#| tbl-cap: "Pares de palabras seleccionados en las sinopsis. Fuente: Kotal (2022)."
 pares.seleccionados <- tribble(
   ~item1, ~item2,
   "war", "world",
@@ -625,9 +684,11 @@ resultados.par %>%
   )
 ```
 
-La palabra *war* aparece en aproximadamente el 6 % de las 843 sinopsis analizadas. Otras palabras frecuentes aluden a relaciones familiares o interpersonales, como *family*, *father*, *son* y *friends*. Las palabras aisladas no revelan una narrativa completa y pueden aparecer juntas, por lo que los porcentajes no son aditivos.
+La palabra *war* aparece en aproximadamente el 6 % de las 843 sinopsis analizadas. La @tbl-palabras muestra otras palabras frecuentes que aluden a relaciones familiares o interpersonales. Las palabras aisladas no revelan una narrativa completa y pueden aparecer juntas, por lo que los porcentajes no son aditivos.
 
 ```{r}
+#| label: tbl-palabras
+#| tbl-cap: "Palabras seleccionadas en las sinopsis. Fuente: Kotal (2022)."
 #Tabla resultados palabra:
 
 seleccion <- c(
@@ -664,9 +725,11 @@ Los pares seleccionados abarcan cantidades pequeñas y diferentes de películas.
 
 Entre las 843 películas con Metascore disponible, drama aparece en más del 71 %. Otros géneros frecuentes incluyen comedia, aventura y crimen. Una película puede pertenecer a varios géneros, por lo que estas frecuencias no son excluyentes.
 
-En las combinaciones frecuentes mostradas a continuación, *Animation, Adventure, Comedy* presenta un Metascore medio de 83,30 e ingresos medios de 225,17 millones; *Action, Adventure, Sci-Fi* registra 71,52 y 280,89 millones, respectivamente. Estas cifras son descriptivas y los ingresos se calculan solo con los valores disponibles.
+En la @tbl-combinaciones, *Animation, Adventure, Comedy* presenta un Metascore medio de 83,30 e ingresos medios de 225,17 millones; *Action, Adventure, Sci-Fi* registra 71,52 y 280,89 millones, respectivamente. Estas cifras son descriptivas y los ingresos se calculan solo con los valores disponibles.
 
 ```{r}
+#| label: tbl-combinaciones
+#| tbl-cap: "Combinaciones de géneros con más de 20 películas. Fuente: Kotal (2022)."
 
 res.interseccion %>% 
   mutate(
@@ -694,37 +757,9 @@ Los géneros individuales y las combinaciones exactas describen agrupaciones dis
 
 ### Síntesis de resultados
 
-Los análisis muestran que ninguna característica, por sí sola, asegura el
-éxito al mismo tiempo ante el público, la crítica y la taquilla. Estas tres
-medidas siguen caminos distintos: la correlación entre la calificación IMDb
-y el Metascore es de apenas 0.27, y los directores con mejor calificación
-(`Christopher Nolan`, `Frank Darabont` y `Francis Ford Coppola`) no son los que
-generan más ingresos (`Anthony Russo, J. J. Abrams y James Cameron`).
+La correlación entre IMDb y Metascore fue 0,27 en 843 películas con ambas puntuaciones. Las combinaciones frecuentes muestran diferencias entre valoración e ingresos: animación, aventura y comedia destaca en las tres medidas, pero no se definió un criterio para declararla una fórmula ganadora. Los grupos de duración y década también difieren en tamaño y promedio.
 
-El género es la característica que más acerca las tres dimensiones. La
-combinación `Animation, Adventure, Comedy` tiene uno de los Metascore más
-altos (83.30), una taquilla promedio de 225.17 millones de dólares y una
-calificación IMDb (7.93) cercana al promedio general (7.95). En cambio,
-`Action, Adventure, Sci-Fi` registra la taquilla más alta (280.89 millones),
-pero el Metascore más bajo entre las combinaciones frecuentes (71.52). El
-drama, presente en más del 71% de las películas, sostiene buenas
-calificaciones, pero no destaca en taquilla.
-
-La duración y la trama aportan diferencias pequeñas. Las películas de 150
-minutos o más promedian 8.10 en IMDb, frente a valores entre 7.89 y 7.96 en
-las más cortas, aunque son grupos con menos películas. En la trama, las
-historias de guerra son el patrón más frecuente y reciben buena valoración
-de la crítica (Metascore de 81.31 para el par *war* + *world*), pero
-aparecen solo en el 3.4% de las películas.
-
-En respuesta al objetivo, el perfil que más se acerca al éxito en los tres
-frentes combina aventura y animación con comedia, mientras que el
-protagonista, el director y la duración se asocian sobre todo con una sola
-de las dimensiones. Estos resultados deben leerse con cautela: el conjunto
-incluye solo las 1000 películas mejor calificadas, por lo que las
-diferencias entre grupos son pequeñas; se excluyeron las películas sin
-Metascore o sin taquilla; la taquilla no está ajustada por inflación; y las
-relaciones encontradas son asociaciones, no causas.
+Los resultados describen una selección de películas ya bien valoradas y no demuestran causas. Cada análisis utiliza los datos disponibles para sus variables; los ingresos no están ajustados por inflación. Las sinopsis y géneros permiten identificar asociaciones exploratorias, no predecir el éxito de una película nueva.
 
 
 ## Bibliografía
@@ -783,7 +818,13 @@ generation in R* (versión 1.50) \[Paquete de R\].
 
 ## Anexos
 
+Repositorio del proyecto: <https://github.com/corgab33/Proyecto-Grupal-CA0204>
+
+La @tbl-anexo-generos resume la presencia de cada género entre las 843 películas con Metascore disponible.
+
 ```{r}
+#| label: tbl-anexo-generos
+#| tbl-cap: "Presencia de géneros en las películas con Metascore. Fuente: elaboración propia con datos de Kotal (2022)."
 tabla.generos <- resultados.generos %>%
   arrange(desc(peliculas)) %>%
   select(genero, peliculas)
@@ -813,33 +854,30 @@ kable(
   col.names = c("Genero", "Pelicula", "   ","Genero", "Pelicula", "   ","Genero", "Pelicula")
 )
 ```
-*Tabla 1: Representatividad de los géneros en peliculas*
 ```{r}
-# Graficos análisis género:
-grafico.gen.representativos
-
-```
-En este gráfico podemos visualizar las preferencias del público en los géneros individuales más representativos del dataset. En color más intenso notamos que `Drama`, `Adventure`, `Mistery` y `Action` reciben en promedio las calificaciones más altas, mientras que `Comedy` y `Thriller` suelen tener valoraciones ligeramente menores.
-
-```{r}
+#| label: fig-actores-imdb
+#| fig-cap: "Intérpretes según promedio ajustado de IMDb. Fuente: elaboración propia con datos de Kotal (2022)."
 # Gráfico de protagonistas por calificación
 grafico.actores.rating
 ```
 ```{r}
+#| label: fig-actores-ingresos
+#| fig-cap: "Intérpretes según ingresos ajustados. Fuente: elaboración propia con datos de Kotal (2022)."
 # Gráfico de protagonistas por ingresos
 grafico.actores.revenue
 ```
 ```{r}
+#| label: fig-directores-imdb
+#| fig-cap: "Directores según promedio ajustado de IMDb. Fuente: elaboración propia con datos de Kotal (2022)."
 # Gráfico de directores por calificacion
 grafico.directores.rating
 ```
 ```{r}
+#| label: fig-directores-ingresos
+#| fig-cap: "Directores según ingresos ajustados. Fuente: elaboración propia con datos de Kotal (2022)."
 # Gráfico de directores por ingresos
 grafico.directores.revenue
 ```
-Existen diferencias entre la calificación y los ingresos observados en este análisis, se podría considerar que para el público existe una influencia dependiendo del elenco y directores reconocidos que participen en una película, llamando la atención de espectadores al momento del lanzamiento antes de conocer su crítica, señalando que existe un comportamiento distinto entre sus críticas, que no toman en cuenta los miembros del estudio como tal, mientras que en sus ingresos si existe una relación del elenco y directores que puede sumar a su popularidad.
+Las @fig-actores-imdb, @fig-actores-ingresos, @fig-directores-imdb y @fig-directores-ingresos complementan las tablas de Resultados. Sus valores ajustados no permiten atribuir causalidad al reparto o a la dirección.
 
-
-### Repositorio del proyecto:
-<https://github.com/corgab33/Proyecto-Grupal-CA0204>
 
