@@ -176,15 +176,15 @@ grafico.actores.rating <- top.actores.rating %>%
     high = "#A64B43"
   ) +
   scale_y_continuous(
-    breaks = seq(5, 10, 1),
+    breaks = seq(0, 10, 2),
     expand = expansion(mult = c(0, 0.12))
   ) +
   coord_cartesian(
     xlim = NULL,
-    ylim = c(5, 10)
+    ylim = c(0, 10)
   ) +
   labs(
-    title = "Top 5 protagonistas por calificación IMDb",
+    title = "Primeros intérpretes por calificación IMDb",
     subtitle = "Promedio ajustado mediante media bayesiana",
     x = NULL,
     y = "Calificación promedio IMDb",
@@ -243,7 +243,7 @@ grafico.actores.revenue <- top.actores.revenue %>%
     expand = expansion(mult = c(0, 0.15))
   ) +
   labs(
-    title = "Top 5 protagonistas por ingresos",
+    title = "Primeros intérpretes por ingresos",
     subtitle = "Ingresos promedio ajustados, en millones de dólares",
     x = NULL,
     y = "Ingresos promedio (millones de dólares)",
