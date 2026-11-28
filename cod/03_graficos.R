@@ -1,370 +1,222 @@
 #Graficos: ----
 
+color.enfasis <- "#1B6CA8"
+color.contexto <- "grey75"
+fuente.datos <- "Fuente: elaboración propia con datos de Kotal (2022)."
 
-##Graficos análisis género: -----
+#Formato numérico con coma decimal, como en el texto del informe:
+coma <- function(x, digitos = 2){
+  format(round(x, digitos), nsmall = digitos, decimal.mark = ",")
+}
 
-#Diferencias entre critica imdb vs meta en géneros de peliculas:
-
-grafico.diferencia.critica <- resultados.generos %>%
-  arrange(desc(diferencia.critica)) %>%
-  mutate(
-    genero = factor(genero,
-                    levels = genero)
-  ) %>%
-  ggplot(
-    aes(
-      x = genero,
-      y = diferencia.critica,
-      fill = diferencia.critica
-    )
-  ) +
-  geom_col() +
-  geom_text(
-    aes(
-      label = round(diferencia.critica, 2)
-    ),
-    hjust = ifelse(
-      resultados.generos$diferencia.critica > 0,
-      -0.1,
-      1.1
-    ),
-    size = 3
-  ) +
-  geom_hline(yintercept = 0) +
-  scale_fill_gradient2(
-    low = "#B22222",
-    mid = "white",
-    high = "#2E8B57",
-    midpoint = 0
-  ) +
-  labs(
-    title = "Diferencia entre promedios de IMDb y Metascore por género",
-    x = NULL,
-    y = "diferencia = IMDb - MetaScore/10"
-  ) +
-  coord_flip(
-    clip = "off"
-  ) +
-  
-  scale_y_continuous(
-    limits = c(
-      min(resultados.generos$diferencia.critica) - 0.2,
-      max(resultados.generos$diferencia.critica) + 0.2
-    )
-  ) +
-  
-  theme_minimal() +
+#Tema común para todos los gráficos:
+tema.informe <- theme_minimal(base_size = 11) +
   theme(
-    plot.title = element_text(
-      face = "bold",
-      hjust = 0.5
-    ),
-    plot.margin = margin(
-      10,
-      20,
-      10,
-      20
-    )
-  )
-
-#Representitividad por género:
-
-top10 <- resultados.generos %>% 
-  arrange(desc(porcentaje)) %>% 
-  head(10)
-
-
-
-grafico.gen.representativos <- ggplot(
-  top10,
-  aes(
-    x = reorder(genero, porcentaje),
-    y = porcentaje,
-    fill = imdb
-  )
-) +
-  geom_col() +
-  coord_flip() +
-  scale_fill_gradientn(
-    colours = c(
-      "#F7E7CE",
-      "#E6B980",
-      "#C97B63",
-      "#8C3B3B"
-    ),
-    name = "IMDb"
-  ) +
-  labs(
-    title = "Top 10 géneros más representativos",
-    x = NULL,
-    y = "% de películas"
-  ) +
-  theme_minimal() +
-  theme(
-    plot.title = element_text(
-      face = "bold",
-      hjust = 0.5
-    )
+    plot.title = element_text(face = "bold"),
+    plot.title.position = "plot",
+    plot.caption.position = "plot",
+    plot.caption = element_text(colour = "grey40", hjust = 0),
+    panel.grid.minor = element_blank(),
+    panel.grid.major.y = element_blank(),
+    strip.text = element_text(face = "bold", hjust = 0)
   )
 
 
-# Gráfica de calificación promedio según rango de duración
+##Gráfico de duración: -----
+
+#La duración es una variable ordinal: se mantiene el orden natural de los
+#rangos. Se resaltan los rangos de 150 minutos o más.
+
+promedio.general.imdb <- mean(df$IMDB_Rating, na.rm = TRUE)
 
 grafico.duracion <- indicadores.duracion %>%
-  ggplot(
-    aes(
-      x = Rango,
-      y = Calificacion_promedio,
-      fill = Calificacion_promedio
-    )
-  ) +
-  geom_col(width = 0.7) +
-  geom_text(
-    aes(label = paste0("n = ", Cantidad)),
-    vjust = -0.5,
-    size = 3.5
-  ) +
-  scale_fill_gradient(
-    low = "#F4DDBB",
-    high = "#A64B43"
-  ) +
-  scale_y_continuous(
-    breaks = seq(0, 10, 2)
-  ) +
-  coord_cartesian(ylim = c(0, 10.5)) +
-  labs(
-    title = "Calificación IMDb promedio según duración",
-    subtitle = "n = Cantidad de películas por rango",
-    x = "Rango de duración",
-    y = "Calificación promedio IMDb",
-    fill = "Calificación"
-  ) +
-  theme_minimal() +
-  theme(
-    plot.title = element_text(face = "bold", hjust = 0.5),
-    axis.text.x = element_text(angle = 20, hjust = 1)
-  )
-
-
-# Gráfico de protagonistas por calificación IMDb
-
-top.actores.rating <- actors.grouping %>%
-  filter(!is.na(protagonist)) %>%
-  arrange(desc(mean.rating)) %>%
-  slice_head(n = 5)
-
-grafico.actores.rating <- top.actores.rating %>%
   mutate(
-    protagonist = reorder(protagonist, mean.rating)
+    destacado = Rango %in% c("150-179 min", "180 min o más"),
+    etiqueta = paste0(coma(Calificacion_promedio), "  (n = ", Cantidad, ")")
   ) %>%
-  ggplot(
-    aes(
-      x = protagonist,
-      y = mean.rating,
-      fill = mean.rating
-    )
-  ) +
-  geom_col(width = 0.7) +
-  geom_text(
-    aes(label = round(mean.rating, 2)),
-    vjust = -0.2,
-    size = 3.5
-  ) +
-  coord_flip() +
-  scale_fill_gradient(
-    low = "#F4DDBB",
-    high = "#A64B43"
-  ) +
-  scale_y_continuous(
-    breaks = seq(0, 10, 2),
-    expand = expansion(mult = c(0, 0.12))
-  ) +
-  coord_cartesian(
-    xlim = NULL,
-    ylim = c(0, 10)
-  ) +
+  ggplot(aes(x = Calificacion_promedio, y = Rango, colour = destacado)) +
+  geom_vline(xintercept = promedio.general.imdb, linetype = "dashed",
+             colour = "grey50") +
+  geom_segment(aes(x = promedio.general.imdb, xend = Calificacion_promedio,
+                   yend = Rango), linewidth = 1) +
+  geom_point(size = 3) +
+  geom_text(aes(x = pmax(Calificacion_promedio, promedio.general.imdb),
+                label = etiqueta), hjust = -0.15, size = 3.3,
+            colour = "grey30") +
+  scale_colour_manual(values = c(`TRUE` = color.enfasis,
+                                 `FALSE` = color.contexto),
+                      guide = "none") +
+  scale_x_continuous(labels = function(x) coma(x, 1),
+                     expand = expansion(mult = c(0.05, 0.6))) +
   labs(
-    title = "Primeros intérpretes por calificación IMDb",
-    subtitle = "Promedio ajustado mediante media bayesiana",
-    x = NULL,
-    y = "Calificación promedio IMDb",
-    fill = "Calificación"
+    title = "Las películas de 150 minutos o más tienen la mayor calificación promedio",
+    subtitle = paste0("Calificación IMDb promedio por rango de duración; ",
+                      "la línea punteada marca el promedio general (",
+                      coma(promedio.general.imdb), ")"),
+    x = "Calificación IMDb promedio (escala 0 a 10)",
+    y = NULL,
+    caption = fuente.datos
   ) +
-  theme_minimal() +
-  theme(
-    plot.title = element_text(
-      face = "bold",
-      hjust = 0.5
-    ),
-    plot.subtitle = element_text(
-      hjust = 0.5
-    ),
-    axis.text.x = element_text(
-      angle = 45,
-      hjust = 1,
-      vjust = 1
-    )
+  tema.informe
+
+
+##Gráficos análisis género: -----
+
+#Representatividad por género: se resalta el género más frecuente.
+
+top10 <- resultados.generos %>%
+  arrange(desc(porcentaje)) %>%
+  head(10) %>%
+  mutate(destacado = porcentaje == max(porcentaje))
+
+genero.principal <- top10$genero[1]
+porcentaje.principal <- top10$porcentaje[1]
+
+grafico.gen.representativos <- top10 %>%
+  ggplot(aes(x = porcentaje, y = reorder(genero, porcentaje),
+             fill = destacado)) +
+  geom_col(width = 0.7) +
+  geom_text(aes(label = paste0(coma(porcentaje, 1), " %")),
+            hjust = -0.15, size = 3.3, colour = "grey30") +
+  scale_fill_manual(values = c(`TRUE` = color.enfasis,
+                               `FALSE` = color.contexto),
+                    guide = "none") +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.12))) +
+  labs(
+    title = paste0(genero.principal, " aparece en el ",
+                   round(porcentaje.principal), " % de las películas con Metascore"),
+    subtitle = paste0("Porcentaje de las ", nrow(peliculas),
+                      " películas con Metascore en que aparece cada género
+",
+                      "(una película puede tener varios géneros)"),
+    x = "Películas (%)",
+    y = NULL,
+    caption = fuente.datos
+  ) +
+  tema.informe +
+  theme(axis.text.x = element_blank(), panel.grid.major.x = element_blank())
+
+
+#Diferencias entre crítica (Metascore) y público (IMDb) por género. El color
+#se intensifica con la diferencia en cada sentido (naranja: crítica; azul:
+#público).
+
+datos.critica <- resultados.generos %>%
+  mutate(
+    genero = reorder(genero, diferencia.critica),
+    intensidad = if_else(diferencia.critica >= 0,
+                         diferencia.critica / max(diferencia.critica),
+                         diferencia.critica / abs(min(diferencia.critica)))
   )
 
+genero.publico <- as.character(datos.critica$genero[which.max(datos.critica$diferencia.critica)])
+genero.critica <- as.character(datos.critica$genero[which.min(datos.critica$diferencia.critica)])
+limite.critica <- max(abs(datos.critica$diferencia.critica)) * 1.25
 
-# Gráfico de protagonistas por ingresos
+grafico.diferencia.critica <- datos.critica %>%
+  ggplot(aes(x = diferencia.critica, y = genero, fill = intensidad)) +
+  geom_col(width = 0.75) +
+  geom_vline(xintercept = 0, colour = "grey30") +
+  geom_text(
+    aes(label = coma(abs(diferencia.critica)),
+        hjust = if_else(diferencia.critica >= 0, -0.15, 1.15)),
+    size = 3, colour = "grey30"
+  ) +
+  annotate("text", x = -limite.critica * 0.98, y = nrow(datos.critica) + 1.2,
+           hjust = 0, size = 3.4, fontface = "bold", colour = "#B5651D",
+           label = "← La crítica califica más alto") +
+  annotate("text", x = limite.critica * 0.98, y = nrow(datos.critica) + 1.2,
+           hjust = 1, size = 3.4, fontface = "bold", colour = color.enfasis,
+           label = "El público califica más alto →") +
+  scale_fill_gradient2(low = "#E08E2B", mid = "grey85", high = color.enfasis,
+                       midpoint = 0, limits = c(-1, 1), guide = "none") +
+  scale_x_continuous(limits = c(-limite.critica, limite.critica),
+                     labels = function(x) coma(abs(x), 1)) +
+  scale_y_discrete(expand = expansion(add = c(0.6, 2))) +
+  coord_cartesian(clip = "off") +
+  labs(
+    title = paste0("El público supera más a la crítica en ", genero.publico,
+                   "; la crítica, en ", genero.critica),
+    subtitle = "Diferencia entre el promedio IMDb y el Metascore llevado a escala 0 a 10 (puntos)",
+    x = "Diferencia de promedios (puntos)",
+    y = NULL,
+    caption = fuente.datos
+  ) +
+  tema.informe
 
-top.actores.revenue <- actors.grouping %>%
-  filter(!is.na(protagonist)) %>%
-  arrange(desc(mean.revenue)) %>%
-  slice_head(n = 5) %>%
-  mutate(
-    ingresos.millones = mean.revenue / 1000000
+
+##Gráficos de protagonistas y directores: -----
+
+#Arma una figura con dos paneles (calificación e ingresos ajustados) con las
+#cinco primeras personas de cada ranking. Las líneas parten del promedio
+#general, que es el valor hacia el que la media bayesiana acerca a cada persona.
+
+grafico.ranking <- function(datos, titulo){
+
+  promedios <- tibble(
+    panel = c("Calificación IMDb ajustada (0 a 10)",
+              "Ingresos ajustados (millones US$)"),
+    base = c(mean(df.interpretes.directores$calificacion),
+             mean(df.interpretes.directores$ingresos) / 1e6)
   )
 
-grafico.actores.revenue <- top.actores.revenue %>%
-  mutate(
-    protagonist = reorder(protagonist, ingresos.millones)
+  datos.panel <- bind_rows(
+    datos %>%
+      arrange(desc(imdb.ajustado)) %>%
+      head(5) %>%
+      transmute(persona, n, valor = imdb.ajustado,
+                etiqueta = coma(valor),
+                panel = promedios$panel[1]),
+    datos %>%
+      arrange(desc(ingresos.ajustados)) %>%
+      head(5) %>%
+      transmute(persona, n, valor = ingresos.ajustados / 1e6,
+                etiqueta = coma(valor, 1),
+                panel = promedios$panel[2])
   ) %>%
-  ggplot(
-    aes(
-      x = protagonist,
-      y = ingresos.millones,
-      fill = ingresos.millones
-    )
-  ) +
-  geom_col(width = 0.7) +
-  geom_text(
-    aes(label = round(ingresos.millones, 1)),
-    hjust = -0.2,
-    size = 3.5
-  ) +
-  coord_flip() +
-  scale_fill_gradient(
-    low = "#F4DDBB",
-    high = "#A64B43"
-  ) +
-  scale_y_continuous(
-    expand = expansion(mult = c(0, 0.15))
-  ) +
-  labs(
-    title = "Primeros intérpretes por ingresos",
-    subtitle = "Ingresos promedio ajustados, en millones de dólares",
-    x = NULL,
-    y = "Ingresos promedio (millones de dólares)",
-    fill = "Ingresos"
-  ) +
-  theme_minimal() +
-  theme(
-    plot.title = element_text(
-      face = "bold",
-      hjust = 0.5
-    ),
-    plot.subtitle = element_text(
-      hjust = 0.5
-    )
-  )
+    left_join(promedios, by = "panel") %>%
+    group_by(panel) %>%
+    mutate(destacado = valor == max(valor)) %>%
+    ungroup() %>%
+    mutate(nombre = reorder_within(paste0(persona, " (", n, ")"), valor, panel))
 
+  datos.panel %>%
+    ggplot(aes(x = valor, y = nombre, colour = destacado)) +
+    geom_vline(aes(xintercept = base), linetype = "dashed", colour = "grey50") +
+    geom_segment(aes(x = base, xend = valor, yend = nombre), linewidth = 1) +
+    geom_point(size = 2.8) +
+    geom_text(aes(label = etiqueta), hjust = -0.3, size = 3, colour = "grey30") +
+    facet_wrap(~ panel, scales = "free") +
+    scale_y_reordered() +
+    scale_x_continuous(expand = expansion(mult = c(0.05, 0.3))) +
+    scale_colour_manual(values = c(`TRUE` = color.enfasis,
+                                   `FALSE` = color.contexto),
+                        guide = "none") +
+    labs(
+      title = titulo,
+      subtitle = paste0("Entre paréntesis, número de películas; la línea punteada ",
+                        "marca el promedio general"),
+      x = NULL,
+      y = NULL,
+      caption = fuente.datos
+    ) +
+    tema.informe
 
-# Gráfico de directores por calificación IMDb
+}
 
-top.directores.rating <- directors.grouping %>%
-  filter(!is.na(director)) %>%
-  arrange(desc(mean.rating)) %>%
-  slice_head(n = 5)
+titulo.ranking <- function(datos){
+  primero.imdb <- datos %>% arrange(desc(imdb.ajustado)) %>% pull(persona) %>% first()
+  primero.ingresos <- datos %>% arrange(desc(ingresos.ajustados)) %>% pull(persona) %>% first()
+  paste0(primero.imdb, " lidera en calificación y ", primero.ingresos,
+         " en ingresos")
+}
 
-grafico.directores.rating <- top.directores.rating %>%
-  mutate(
-    director = reorder(director, mean.rating)
-  ) %>%
-  ggplot(
-    aes(
-      x = director,
-      y = mean.rating,
-      fill = mean.rating
-    )
-  ) +
-  geom_col(width = 0.7) +
-  geom_text(
-    aes(label = round(mean.rating, 2)),
-    vjust = -0.5,
-    size = 3.5
-  ) +
-  scale_fill_gradient(
-    low = "#F4DDBB",
-    high = "#A64B43"
-  ) +
-  scale_y_continuous(
-    expand = expansion(mult = c(0, 0.12))
-  ) +
-  labs(
-    title = "Top 5 directores por calificación IMDb",
-    subtitle = "Promedio ajustado mediante media bayesiana",
-    x = NULL,
-    y = "Calificación promedio IMDb",
-    fill = "Calificación"
-  ) +
-  theme_minimal() +
-  theme(
-    plot.title = element_text(
-      face = "bold",
-      hjust = 0.5
-    ),
-    plot.subtitle = element_text(
-      hjust = 0.5
-    ),
-    axis.text.x = element_text(
-      angle = 45,
-      hjust = 1,
-      vjust = 1
-    )
-  )
+#Ambas tablas usan la columna persona para el nombre:
+interpretes.grafico <- interpretes.ranking %>% rename(persona = interprete)
+directores.grafico <- directores.ranking %>% rename(persona = director)
 
+grafico.interpretes <- grafico.ranking(interpretes.grafico,
+                                       titulo.ranking(interpretes.grafico))
 
-# Gráfico de directores por ingresos
-
-top.directores.revenue <- directors.grouping %>%
-  filter(!is.na(director)) %>%
-  arrange(desc(mean.revenue)) %>%
-  slice_head(n = 5) %>%
-  mutate(
-    ingresos.millones = mean.revenue / 1000000
-  )
-
-grafico.directores.revenue <- top.directores.revenue %>%
-  mutate(
-    director = reorder(director, ingresos.millones)
-  ) %>%
-  ggplot(
-    aes(
-      x = director,
-      y = ingresos.millones,
-      fill = ingresos.millones
-    )
-  ) +
-  geom_col(width = 0.7) +
-  geom_text(
-    aes(label = round(ingresos.millones, 1)),
-    hjust = -0.2,
-    size = 3.5
-  ) +
-  coord_flip() +
-  scale_fill_gradient(
-    low = "#F4DDBB",
-    high = "#A64B43"
-  ) +
-  scale_y_continuous(
-    expand = expansion(mult = c(0, 0.25))
-  ) +
-  labs(
-    title = "Top 5 directores por ingresos",
-    subtitle = "Ingresos promedio ajustados, en millones de dólares",
-    x = NULL,
-    y = "Ingresos promedio (millones de dólares)",
-    fill = "Ingresos"
-  ) +
-  theme_minimal() +
-  theme(
-    plot.title = element_text(
-      face = "bold",
-      hjust = 0.5
-    ),
-    plot.subtitle = element_text(
-      hjust = 0.5
-    )
-  )
+grafico.directores <- grafico.ranking(directores.grafico,
+                                      titulo.ranking(directores.grafico))

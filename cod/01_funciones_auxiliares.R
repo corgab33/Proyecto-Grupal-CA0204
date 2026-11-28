@@ -2,6 +2,39 @@
 #Funciones: ----
 
 
+##Funciones análisis de protagonistas y directores: ----
+
+#Codirectores que la base registra como primer intérprete (Star1). Se
+#identificaron al revisar los primeros intérpretes con al menos tres películas
+#(ver 04_revision_codirectores.R).
+codirectores <- c("Joe Russo", "Ethan Coen", "John Musker")
+
+#Funcion que corrige el primer intérprete: en las películas de esos
+#codirectores se toma el siguiente integrante del reparto. En Moana, las tres
+#primeras posiciones son codirectores, por lo que se toma Star4.
+
+corregir.protagonista <- function(data){
+
+  data %>%
+    mutate(
+      Star1 = case_when(
+        Series_Title == "Moana" ~ Star4,
+        Star1 %in% codirectores ~ Star2,
+        TRUE ~ Star1
+      )
+    )
+
+}
+
+#Funcion que calcula la media bayesiana: combina el promedio del grupo con el
+#promedio general, con un peso k para el promedio general.
+
+media.bayesiana <- function(n, media.grupo, media.general, k){
+
+  (n * media.grupo + k * media.general) / (n + k)
+
+}
+
 ##Funciones análisis de trama: ----
 
 #Funcion crea un tibble con informacion estadistica de las peliculas filtradas
