@@ -242,7 +242,7 @@ En las películas codirigidas, la base registra a los codirectores en las primer
 
 ### Análisis exploratorio
 
-La @tbl-base resume las características del conjunto original. Las tablas siguientes presentan los géneros y directores con mayor presencia, una muestra de películas y los valores faltantes. Fuente de todas las tablas y figuras: elaboración propia con datos de Kotal (2022), salvo indicación distinta.
+La @tbl-base resume las características del conjunto original. Las tablas siguientes presentan los géneros y directores con mayor presencia y los valores faltantes. Fuente de todas las tablas y figuras: elaboración propia con datos de Kotal (2022), salvo indicación distinta.
 
 ```{r}
 #| echo: false
@@ -359,33 +359,6 @@ knitr::kable(
 )
 ```
 
-La @tbl-muestra presenta las primeras cinco películas y algunas de sus variables.
-
-```{r}
-#| label: tbl-muestra
-#| tbl-cap: "Muestra de cinco películas del conjunto de datos. Fuente: Kotal (2022)."
-
-df.original %>%
-  select(Series_Title, Released_Year, Genre, IMDB_Rating, Meta_score) %>%
-  head(5) %>%
-  knitr::kable(
-    col.names = c(
-      "Película", "Año", "Género",
-      "Calificación IMDb", "Metascore"
-    ),
-    caption = "Muestra de cinco películas del conjunto de datos."
-  )
-
-# df.original %>% glimpse()
-
-```
-
-[ *Nota: la tabla anterior no representa el total de las variables del
-dataset debido al tamaño se optó por mostrar solo las cinco principales
-columnas. Las otras variables incluyen datos como: el director, las
-principales estrellas, taquilla, la descripción, duración,
-certificación, etc.* ]{style="font-size: 0.8em;"}
-
 La @tbl-faltantes muestra las variables con observaciones faltantes después de la preparación.
 
 ```{r}
@@ -425,9 +398,11 @@ promedio.tiempo.horas <- mean(df$Runtime, na.rm = TRUE)/60
 
 promedio.taquilla <- mean(df$Gross, na.rm = TRUE)/1e6
 
+mediana.taquilla <- median(df$Gross, na.rm = TRUE)/1e6
+
 ```
 
-La @tbl-indicadores resume promedios y la correlación entre público y crítica. La asociación lineal de 0,27 se calculó con 843 pares completos y es positiva, pero débil; no implica causalidad.
+La @tbl-indicadores resume promedios y la correlación entre público y crítica. La asociación lineal de 0,27 se calculó con 843 pares completos y es positiva, pero débil; no implica causalidad. En la taquilla, el promedio de `r formato.num(promedio.taquilla, 1)` millones es casi el triple de la mediana, de `r formato.num(mediana.taquilla, 1)` millones: unas pocas películas con ingresos muy altos elevan el promedio, por lo que la mediana describe mejor a la película típica de la selección.
 
 ```{r}
 #| label: tbl-indicadores
@@ -438,43 +413,38 @@ indicadores <- tibble(
                 "Promedio Metascore (0–100)",
                 "Correlación IMDb y Metascore",
                 "Promedio de duración (en horas)",
-                "Promedio de taquilla (en millones de $)"),
-  valor = c(promedio.publico, promedio.critica, correlacion, promedio.tiempo.horas, promedio.taquilla)
+                "Promedio de taquilla (en millones de $)",
+                "Mediana de taquilla (en millones de $)"),
+  valor = c(promedio.publico, promedio.critica, correlacion, promedio.tiempo.horas,
+            promedio.taquilla, mediana.taquilla)
 ) %>% 
   mutate(valor = round(valor, 2))
 
 knitr::kable(indicadores,
-             caption = "Datos númericos")
+             col.names = c("Indicador", "Valor"))
 
 ```
 
 ### Resultados de la metodología
 
-Se comparan las películas por década de estreno y duración. La @tbl-decadas muestra que las décadas de 2000 y 2010 reúnen 237 y 242 películas, respectivamente. Esto describe la composición de la selección, no la proporción de todas las películas producidas en cada década. La década de 2020 contiene solo seis registros, por lo que su promedio debe interpretarse con cautela.
-
 ```{r}
-#| label: tbl-decadas
-#| tbl-cap: "Películas y calificación IMDb por década de estreno. Fuente: Kotal (2022)."
-
-# Agrupa los estrenos por década y resume el número y la calificación media.
+# Agrupa los estrenos por década: número de películas y promedios de público
+# (IMDb) y crítica (Metascore).
 resumen.decadas <- df %>%
   filter(!is.na(Released_Year)) %>%
   mutate(decada = (Released_Year %/% 10) * 10) %>%
-  group_by(decada) %>%
   summarise(
     peliculas = n(),
+    con.metascore = sum(!is.na(Meta_score)),
     imdb = mean(IMDB_Rating, na.rm = TRUE),
-    .groups = "drop"
+    metascore = mean(Meta_score, na.rm = TRUE),
+    .by = decada
   ) %>%
-  mutate(imdb = round(imdb, 2))
+  arrange(decada)
 
-knitr::kable(
-  resumen.decadas,
-  col.names = c("Década", "Películas", "IMDb promedio")
-)
+cor.anio.meta <- cor(df$Released_Year, df$Meta_score, use = "complete.obs")
+cor.anio.imdb <- cor(df$Released_Year, df$IMDB_Rating, use = "complete.obs")
 ```
-
-La década describe el año de estreno de las películas seleccionadas; no permite determinar por sí sola las causas de su valoración.
 
 ```{r}
 duracion_calificacion <- df.original %>%
@@ -499,6 +469,19 @@ duracion_calificacion <- df.original %>%
     Calificacion_promedio = mean(IMDB_Rating, na.rm = TRUE),
     .groups = "drop"
   )
+
+# Composición de las películas largas (150 minutos o más) frente al resto.
+composicion.duracion <- df %>%
+  filter(!is.na(Runtime)) %>%
+  mutate(larga = Runtime >= 150) %>%
+  summarise(
+    drama = mean(str_detect(Genre, "Drama")) * 100,
+    historicas = mean(str_detect(Genre, "History|Biography|War")) * 100,
+    .by = larga
+  )
+
+largas <- composicion.duracion %>% filter(larga)
+cortas <- composicion.duracion %>% filter(!larga)
 ```
 
 ```{r}
@@ -519,7 +502,22 @@ source("02_analisis_trama_y_genero.R")
 source("03_graficos.R")
 ```
 
-La @fig-duracion compara las calificaciones medias por rango de duración. Las películas de 150 minutos o más tienen un promedio más alto, pero reúnen menos observaciones que los rangos de 90 a 149 minutos; por tanto, la diferencia observada no demuestra que la duración cause una mejor calificación.
+
+La @fig-decadas compara la calificación del público y la de la crítica según la década de estreno. La selección se concentra en las décadas recientes: 2000 y 2010 reúnen 237 y 242 películas, lo que describe la composición de la selección y no la producción total de cada década. La calificación IMDb se mantiene casi constante, entre 7,9 y 8,1, mientras que el Metascore baja de más de 90 puntos en las películas de 1930 a 1950 a 74 en las de 2000. La correlación entre el año de estreno y el Metascore es de `r formato.num(cor.anio.meta)`, frente a `r formato.num(cor.anio.imdb)` con IMDb.
+
+```{r}
+#| label: fig-decadas
+#| fig-cap: "Calificación promedio del público y de la crítica por década de estreno. Fuente: elaboración propia con datos de Kotal (2022)."
+#| fig-width: 7
+#| fig-height: 3.3
+
+grafico.decadas
+```
+
+Una explicación probable es un sesgo de supervivencia: de las décadas antiguas solo permanecen en la selección los clásicos ya consagrados por la crítica, mientras que de las recientes también entran películas populares con menor reconocimiento crítico. Para el objetivo, esto implica que la década se asocia con la valoración de la crítica, pero casi no con la del público. Los extremos deben leerse con cautela: en la década de 1920 solo `r resumen.decadas$con.metascore[1]` películas tienen Metascore y la de 2020 reúne apenas `r resumen.decadas$peliculas[nrow(resumen.decadas)]` películas.
+
+
+La @fig-duracion compara las calificaciones medias por rango de duración. Las películas de 150 minutos o más tienen un promedio más alto, pero reúnen menos observaciones que los rangos de 90 a 149 minutos; por tanto, la diferencia observada no demuestra que la duración cause una mejor calificación. Una explicación es la composición de esos grupos: el `r round(largas$drama)` % de las películas de 150 minutos o más son dramas y el `r round(largas$historicas)` % son históricas, biográficas o bélicas, mientras que entre las películas de menos de 150 minutos esos porcentajes son `r round(cortas$drama)` % y `r round(cortas$historicas)` %. Son, en buena parte, producciones de prestigio, por lo que la duración refleja el tipo de película más que una causa de su calificación.
 
 ```{r}
 #| label: fig-duracion
@@ -570,7 +568,7 @@ La @fig-generos-anexo muestra la presencia de cada género; no permite inferir p
 grafico.gen.representativos
 ```
 
-La @fig-critica muestra diferencias entre los promedios de IMDb y Metascore convertido a una escala de 0 a 10. Estas diferencias describen las películas con Metascore disponible y no implican que ambas escalas midan exactamente lo mismo.
+La @fig-critica muestra diferencias entre los promedios de IMDb y Metascore convertido a una escala de 0 a 10. Estas diferencias describen las películas con Metascore disponible y no implican que ambas escalas midan exactamente lo mismo. El público supera a la crítica en géneros de entretenimiento recientes, como Sport y Action, cuyas películas tienen años medianos de estreno de 2007 y 2004; la crítica supera al público en géneros antiguos, como Film-Noir, Western y Horror, con años medianos entre 1947 y 1966. Esto es coherente con el sesgo de supervivencia observado por década. Además, Film-Noir reúne solo 11 películas con Metascore, por lo que su diferencia de 1,36 puntos es la menos estable.
 
 ```{r}
 #| label: fig-critica
@@ -699,7 +697,7 @@ Los géneros individuales y las combinaciones exactas describen agrupaciones dis
 
 ### Síntesis de resultados
 
-La correlación entre IMDb y Metascore fue 0,27 en 843 películas con ambas puntuaciones. Las combinaciones frecuentes muestran diferencias entre valoración e ingresos: animación, aventura y comedia destaca en las tres medidas, pero no se definió un criterio para declararla una fórmula ganadora. Los grupos de duración y década también difieren en tamaño y promedio.
+La correlación entre IMDb y Metascore fue 0,27 en 843 películas con ambas puntuaciones. Las combinaciones frecuentes muestran diferencias entre valoración e ingresos: animación, aventura y comedia destaca en las tres medidas, pero no se definió un criterio para declararla una fórmula ganadora. El sesgo de supervivencia ayuda a explicar dos resultados: la crítica valora más las películas antiguas y los géneros clásicos, mientras que el público califica de forma similar todas las décadas. Las películas largas califican mejor porque en su mayoría son dramas y producciones históricas, no por su duración en sí.
 
 Los resultados describen una selección de películas ya bien valoradas y no demuestran causas. Cada análisis utiliza los datos disponibles para sus variables; los ingresos no están ajustados por inflación. Las sinopsis y géneros permiten identificar asociaciones exploratorias, no predecir el éxito de una película nueva.
 
