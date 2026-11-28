@@ -53,7 +53,11 @@ Analizar las características de las películas incluidas en el conjunto de dato
 
 ### Datos
 
-Se importó el conjunto de datos y se revisaron sus variables, tipos y valores faltantes antes de preparar los análisis.
+Se considera el conjunto de datos proveído por Kotal (2022), el cual
+está en formato CSV. La base contiene las variables de título, año de
+estreno, clasificación, duración, géneros, sinopsis, calificación IMDb
+(0–10), Metascore (0–100), dirección, intérpretes, número de votos e
+ingresos brutos, entre otras.
 
 ```{r}
 library(readr)
@@ -75,8 +79,6 @@ source("01_funciones_auxiliares.R")
 
 ```
 
-Los datos se importaron desde un archivo CSV.
-
 ```{r}
 
 
@@ -85,15 +87,25 @@ df.original <- read_csv("../data/imdb_top_1000.csv")
 
 ```
 
-La base contiene el título, año de estreno, clasificación, duración, géneros, sinopsis, calificación IMDb (0–10), Metascore (0–100), dirección, intérpretes, número de votos e ingresos brutos, entre otras variables.
-
 ### Limpieza y preparación
 
-Se preparó una copia de la base original para facilitar el análisis.
+Tal conjunto de datos se sometió a un proceso de limpieza y
+preparación, que implicó la revisión de variables, tipos y valores
+faltantes. Tal proceso comprende las siguientes etapas.
 
-**1. Se elimina el enlace al póster**
+1. Se excluyó el enlace al póster, pues no se utiliza en los análisis.
 
-Se excluyó el enlace al póster, pues no se utiliza en los análisis.
+2. Se asignó un identificador consecutivo a cada fila, para distinguir
+   películas incluso si comparten título. En el conjunto original, las
+   filas están ordenadas de mayor a menor calificación IMDb, por lo
+   que el identificador sigue ese orden; varias películas comparten
+   calificación. El identificador conserva el orden original y no
+   representa una posición única de calificación.
+
+3. Se prepararon como variables numéricas las calificaciones, la
+   duración, los ingresos y el año de estreno. La calificación IMDb
+   conserva sus decimales. Se corrigió el año de estreno de *Apollo
+   13* a 1995 con base en IMDb (s. f.).
 
 ```{r}
 
@@ -102,10 +114,6 @@ df <- df.original %>%
 
 ```
 
-**2. Se crea un identificador por película**
-
-Se asignó un identificador consecutivo a cada fila, para distinguir películas incluso si comparten título. En el conjunto original, las filas están ordenadas de mayor a menor calificación IMDb, por lo que el identificador sigue ese orden; varias películas comparten calificación. El identificador conserva el orden original y no representa una posición única de calificación.
-
 ```{r}
 
 df <- df %>% 
@@ -113,10 +121,6 @@ df <- df %>%
     select(id, everything())
 
 ```
-
-**3. Se ajustan las clases de datos**
-
-Se prepararon como variables numéricas las calificaciones, la duración, los ingresos y el año de estreno. La calificación IMDb conserva sus decimales. Se corrigió el año de estreno de *Apollo 13* a 1995 con base en IMDb (s. f.).
 
 ```{r}
 
