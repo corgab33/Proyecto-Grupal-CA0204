@@ -151,9 +151,90 @@ Se separaron los géneros de cada película y se calcularon frecuencias y promed
 
 #### Análisis de protagonistas y directores
 
-Para cada director y primer intérprete listado se calculó un promedio ajustado de calificación IMDb e ingresos. El ajuste combina el promedio del grupo con el promedio general de las películas con ambos datos disponibles. El parámetro elegido, $k = 4$, representa el peso del promedio general: los grupos más pequeños se aproximan más a él (MetricGate, 2025). Este ajuste no elimina la incertidumbre de los grupos pequeños ni permite atribuirles causalmente sus resultados a las personas.
+```{r}
+# Películas codirigidas: la base registra a algunos codirectores como primer
+# intérprete. Se corrige el primer intérprete antes de agrupar.
+peliculas.corregidas <- sum(df.original$Star1 %in% codirectores)
 
-Para evaluar la sensibilidad del orden se contrastaron los resultados con $k = 10$. La comparación es exploratoria y no identifica un valor óptimo del parámetro.
+df.interpretes.directores <- df.original %>%
+    corregir.protagonista() %>%
+    drop_na(IMDB_Rating, Gross, Star1) %>%
+    rename(titulo = Series_Title, calificacion = IMDB_Rating, ingresos = Gross,
+           interprete = Star1, director = Director) %>%
+    select(titulo, calificacion, ingresos, interprete, director)
+
+# Peso del promedio general (k) y mínimo de películas por persona.
+parametro.k <- 4
+min.peliculas <- 3
+
+media.general.imdb <- mean(df.interpretes.directores$calificacion)
+media.general.ingresos <- mean(df.interpretes.directores$ingresos)
+
+# Promedios ajustados por intérprete (con k = 4 y, para comparar, k = 10).
+interpretes.todos <- df.interpretes.directores %>%
+    summarise(
+        n = n(),
+        media.imdb = mean(calificacion),
+        media.ingresos = mean(ingresos),
+        .by = interprete
+    ) %>%
+    mutate(
+        imdb.ajustado = media.bayesiana(n, media.imdb, media.general.imdb, parametro.k),
+        ingresos.ajustados = media.bayesiana(n, media.ingresos, media.general.ingresos, parametro.k),
+        imdb.k10 = media.bayesiana(n, media.imdb, media.general.imdb, 10),
+        ingresos.k10 = media.bayesiana(n, media.ingresos, media.general.ingresos, 10)
+    )
+
+# Promedios ajustados por director.
+directores.todos <- df.interpretes.directores %>%
+    summarise(
+        n = n(),
+        media.imdb = mean(calificacion),
+        media.ingresos = mean(ingresos),
+        .by = director
+    ) %>%
+    mutate(
+        imdb.ajustado = media.bayesiana(n, media.imdb, media.general.imdb, parametro.k),
+        ingresos.ajustados = media.bayesiana(n, media.ingresos, media.general.ingresos, parametro.k),
+        imdb.k10 = media.bayesiana(n, media.imdb, media.general.imdb, 10),
+        ingresos.k10 = media.bayesiana(n, media.ingresos, media.general.ingresos, 10)
+    )
+
+# Solo personas con al menos tres películas.
+interpretes.ranking <- interpretes.todos %>% filter(n >= min.peliculas)
+directores.ranking <- directores.todos %>% filter(n >= min.peliculas)
+
+# Datos para justificar el mínimo de películas.
+desv.imdb <- sd(df.interpretes.directores$calificacion)
+error.una <- desv.imdb
+error.tres <- desv.imdb / sqrt(min.peliculas)
+actores.una.pelicula <- sum(interpretes.todos$n == 1)
+
+# Primeros intérpretes con al menos tres películas antes de la corrección
+# (lista revisada en 04_revision_codirectores.R).
+interpretes.revisados <- df.original %>%
+    filter(!is.na(Gross)) %>%
+    count(Star1) %>%
+    filter(n >= min.peliculas)
+
+# Sensibilidad: puestos del top 5 que se mantienen al usar k = 10.
+estables <- function(datos) {
+    sum(rank(-datos$imdb.ajustado) <= 5 & rank(-datos$imdb.k10) <= 5) +
+        sum(rank(-datos$ingresos.ajustados) <= 5 & rank(-datos$ingresos.k10) <= 5)
+}
+
+estables.k10 <- estables(interpretes.ranking) + estables(directores.ranking)
+
+formato.num <- function(x, digitos = 2) {
+    format(round(x, digitos), nsmall = digitos, decimal.mark = ",")
+}
+```
+
+Para cada director y primer intérprete listado se calculó un promedio ajustado (media bayesiana) de la calificación IMDb y de los ingresos. El ajuste combina el promedio de la persona con el promedio general de las películas con ambos datos disponibles. El parámetro $k = 4$ equivale a sumar cuatro películas con el promedio general, de modo que las personas con pocas películas se acercan más a él (MetricGate, 2025).
+
+Además, se incluyeron solo las personas con al menos `r min.peliculas` películas en la selección. Con una sola película, el promedio coincide con la calificación de esa obra y no describe una trayectoria; `r actores.una.pelicula` de los `r nrow(interpretes.todos)` primeros intérpretes están en ese caso. Con una desviación estándar de `r formato.num(desv.imdb)` en la calificación IMDb, el error estándar del promedio baja de `r formato.num(error.una)` con una película a `r formato.num(error.tres)` con tres, una reducción cercana al 40 %. Con este criterio se analizan `r nrow(interpretes.ranking)` intérpretes y `r nrow(directores.ranking)` directores.
+
+En las películas codirigidas, la base registra a los codirectores en las primeras posiciones del reparto. Como el análisis solo incluye personas con al menos tres películas, se revisó la lista de los `r nrow(interpretes.revisados)` primeros intérpretes que cumplen esa condición: tres de ellos (Joe Russo, Ethan Coen y John Musker) son codirectores y no intérpretes. En sus `r peliculas.corregidas` películas se tomó como primer intérprete al primer actor del reparto. Para evaluar la sensibilidad del orden, el cálculo se repitió con $k = 10$.
 
 ## Resultados
 
@@ -420,183 +501,17 @@ duracion_calificacion <- df.original %>%
   )
 ```
 
-La @tbl-duracion compara las calificaciones medias por rango de duración.
-
 ```{r}
-#| label: tbl-duracion
-#| tbl-cap: "Calificación IMDb promedio por rango de duración. Fuente: Kotal (2022)."
+# Resume la duración por rango para la figura de duración.
 indicadores.duracion <- tibble(
   Rango = duracion_calificacion$Rango_duracion,
   Cantidad = duracion_calificacion$Cantidad_peliculas,
   Calificacion_promedio = duracion_calificacion$Calificacion_promedio
-) %>%
-  mutate(
-    Calificacion_promedio = round(Calificacion_promedio, 2)
-  )
-
-knitr::kable(
-  head(indicadores.duracion, 5),
-  caption = "Calificación promedio según rango de duración"
 )
 ```
 
-Como se puede observar, las películas con una duración de dos horas y
-media o superior (150 minutos o más) parecen tener una calificación
-superior en promedio. Sin embargo, hay que tomar en cuenta las
-diferencias de tamaño en los grupos.
-
-Se comparan las calificaciones e ingresos de las películas agrupadas por director y primer intérprete listado. Las asociaciones observadas no permiten atribuir los resultados exclusivamente a estas personas.
-
-```{r}
-#| echo: false
-
-# Se excluyen filas con rating e ingreso con NA, y solo se seleccionan
-# las columnas relevantes para esta parte del análisis.
-
-df.actors.directors <- df.original |>
-    drop_na(IMDB_Rating, Gross) |>
-    mutate(Star1 = if_else(Star1 == "Joe Russo", Star2, Star1)) |>
-    rename(title = Series_Title, rating = IMDB_Rating, revenue = Gross, protagonist = Star1, director = Director) |>
-    select(title, rating, revenue, protagonist, director)
-
-# Se calcula el promedio global de las variables rating y ingreso,
-# para poder calcular la media Bayesiana
-global.mean.rating <- mean(df.actors.directors$rating)
-global.mean.revenue <- mean(df.actors.directors$revenue)
-
-# Asigna al promedio general un peso equivalente a cuatro películas.
-trust.parameter <- 4
-
-bayesian.mean <- function(n, group.mean, global.mean) {
-    (n * group.mean + trust.parameter * global.mean) / (n + trust.parameter)
-}
-
-# Agrupación por protagonista
-
-actors.grouping <- df.actors.directors |>
-    summarise(
-        n = n(),
-        group.mean.rating = mean(rating),
-        group.mean.revenue = mean(revenue),
-        mean.rating = bayesian.mean(n, group.mean.rating, global.mean.rating),
-        mean.revenue = bayesian.mean(n, group.mean.revenue, global.mean.revenue),
-        .by = "protagonist"
-    ) |>
-    select(protagonist, n, mean.rating, mean.revenue)
-
-# Agrupación por director
-
-directors.grouping <- df.actors.directors |>
-    summarise(
-        n = n(),
-        group.mean.rating = mean(rating),
-        group.mean.revenue = mean(revenue),
-        mean.rating = bayesian.mean(n, group.mean.rating, global.mean.rating),
-        mean.revenue = bayesian.mean(n, group.mean.revenue, global.mean.revenue),
-        .by = "director"
-    ) |>
-    select(director, n, mean.rating, mean.revenue)
-
-# Compara la posición de intérpretes al cambiar el peso del promedio general.
-sensibilidad.actores <- df.actors.directors %>%
-    group_by(protagonist) %>%
-    summarise(
-        peliculas = n(),
-        media_imdb = mean(rating),
-        media_ingresos = mean(revenue),
-        .groups = "drop"
-    ) %>%
-    mutate(
-        imdb_k10 = (peliculas * media_imdb + 10 * global.mean.rating) / (peliculas + 10),
-        ingresos_k10 = (peliculas * media_ingresos + 10 * global.mean.revenue) / (peliculas + 10)
-    )
-
-
-```
-
-Las @tbl-actores-imdb y @tbl-actores-ingresos presentan los primeros intérpretes listados según sus promedios ajustados.
-
-```{r}
-#| label: tbl-actores-imdb
-#| tbl-cap: "Intérpretes con mayor promedio ajustado IMDb. Fuente: Kotal (2022)."
-
-# Tabla de intérpretes por calificación.
-actors.grouping |>
-    select(protagonist, n, mean.rating) |>
-    arrange(desc(mean.rating)) |>
-    head(3) |>
-    kable(
-        digits = 2,
-        col.names = c("Intérprete", "Películas", "IMDb ajustado"),
-        caption = "Los tres protagonistas con mayor calificación promedio en IMDb"
-    )
-
-```
-
-```{r}
-#| label: tbl-actores-ingresos
-#| tbl-cap: "Intérpretes con mayores ingresos ajustados, en millones. Fuente: Kotal (2022)."
-
-# Expresa los ingresos ajustados en millones de dólares.
-actors.grouping |>
-    mutate(mean.revenue = mean.revenue / 1e6) |>
-    select(protagonist, n, mean.revenue) |>
-    arrange(desc(mean.revenue)) |>
-    head(3) |>
-    kable(
-        digits = 2,
-        col.names = c("Intérprete", "Películas", "Ingresos ajustados (millones)"),
-        caption = "Los tres protagonistas con mayores ingresos generados en promedio"
-    )
-
-```
-
-Entre las películas incluidas en este análisis, Elijah Wood, Tim Robbins y Mark Hamill figuran entre los primeros intérpretes con mayor calificación IMDb ajustada. Robert Downey Jr., Daisy Ridley y Daniel Radcliffe encabezan el promedio ajustado de ingresos.
-
-Aunque se aplicó un ajuste, algunas posiciones se basan en una sola película. Al aumentar el peso del promedio general de $k = 4$ a $k = 10$, Tim Robbins deja de figurar entre los tres primeros por IMDb, mientras que Daisy Ridley permanece entre los tres primeros por ingresos. Esto muestra que el orden depende tanto del parámetro elegido como del número de películas.
-
-Las @tbl-direc-imdb y @tbl-direc-ingresos muestran los resultados equivalentes para directores.
-
-```{r}
-#| label: tbl-direc-imdb
-#| tbl-cap: "Directores con mayor promedio ajustado IMDb. Fuente: Kotal (2022)."
-
-# Tabla de directores por calificación.
-directors.grouping |>
-    select(director, n, mean.rating) |>
-    arrange(desc(mean.rating)) |>
-    head(3) |>
-    kable(
-        digits = 2,
-        col.names = c("Director", "Películas", "IMDb ajustado"),
-        caption = "Los tres directores con mayor calificación promedio en IMDb"
-    )
-
-```
-
-```{r}
-#| label: tbl-direc-ingresos
-#| tbl-cap: "Directores con mayores ingresos ajustados, en millones. Fuente: Kotal (2022)."
-
-# Expresa los ingresos ajustados en millones de dólares.
-directors.grouping |>
-    mutate(mean.revenue = mean.revenue / 1e6) |>
-    select(director, n,mean.revenue) |>
-    arrange(desc(mean.revenue)) |>
-    head(3) |>
-    kable(
-        digits = 2,
-        col.names = c("Director", "Películas", "Ingresos ajustados (millones)"),
-        caption = "Los tres directores con mayores ingresos generados en promedio"
-    )
-
-```
-
-Christopher Nolan, Frank Darabont y Francis Ford Coppola encabezan la calificación IMDb ajustada entre los directores analizados. Anthony Russo, J. J. Abrams y James Cameron encabezan el promedio ajustado de ingresos; esto no mide la rentabilidad de sus películas.
-
 ```{r}
 source("02_analisis_trama_y_genero.R")
-
 ```
 
 ```{r}
@@ -604,23 +519,50 @@ source("02_analisis_trama_y_genero.R")
 source("03_graficos.R")
 ```
 
-La @fig-duracion compara las calificaciones medias por duración. Las categorías de 150 minutos o más tienen menos observaciones; por tanto, la diferencia observada no demuestra que la duración cause una mejor calificación.
+La @fig-duracion compara las calificaciones medias por rango de duración. Las películas de 150 minutos o más tienen un promedio más alto, pero reúnen menos observaciones que los rangos de 90 a 149 minutos; por tanto, la diferencia observada no demuestra que la duración cause una mejor calificación.
 
 ```{r}
 #| label: fig-duracion
-#| fig-cap: "Calificación IMDb promedio por duración. Fuente: elaboración propia con datos del conjunto IMDb de Kaggle."
+#| fig-cap: "Calificación IMDb promedio por rango de duración. Fuente: elaboración propia con datos de Kotal (2022)."
 #| fig-width: 7
-#| fig-height: 4
+#| fig-height: 3.2
 
-# Muestra el promedio y el tamaño de cada grupo de duración.
 grafico.duracion
 ```
 
-La @fig-generos-anexo muestra la presencia de géneros y la media IMDb correspondiente; no permite inferir preferencias generales fuera de la selección. Entre las 843 películas con Metascore, drama es el género más frecuente, seguido de comedia y aventura. Una película puede pertenecer a varios géneros, por lo que los porcentajes no son aditivos.
+Se comparan las calificaciones e ingresos de las películas agrupadas por director y primer intérprete listado. Las asociaciones observadas no permiten atribuir los resultados exclusivamente a estas personas.
+
+La @fig-interpretes presenta los cinco primeros intérpretes según cada promedio ajustado.
+
+```{r}
+#| label: fig-interpretes
+#| fig-cap: "Primeros intérpretes con mayor calificación IMDb e ingresos ajustados (al menos tres películas, k = 4). Fuente: elaboración propia con datos de Kotal (2022)."
+#| fig-width: 7
+#| fig-height: 2.9
+
+grafico.interpretes
+```
+
+La calificación ajustada la encabeza Elijah Wood, protagonista de la trilogía de *El Señor de los Anillos*, mientras que en ingresos destacan intérpretes ligados a franquicias: Robert Downey Jr. (Marvel) y Daniel Radcliffe (*Harry Potter*). Solo Elijah Wood y Mark Hamill, protagonistas de *El Señor de los Anillos* y *La guerra de las galaxias*, aparecen en ambos paneles: son sagas que combinan buena valoración y alta taquilla. En el resto de los casos, una calificación alta no coincide con ingresos altos. En calificación, las diferencias entre los cinco primeros son de centésimas, menores que el error estándar de `r formato.num(error.tres)` de un promedio con tres películas; por eso, el orden dentro de ese panel es exploratorio. En ingresos, la distancia entre el primero y el resto es mucho mayor que esas variaciones.
+
+La @fig-directores muestra el resultado equivalente para directores.
+
+```{r}
+#| label: fig-directores
+#| fig-cap: "Directores con mayor calificación IMDb e ingresos ajustados (al menos tres películas, k = 4). Fuente: elaboración propia con datos de Kotal (2022)."
+#| fig-width: 7
+#| fig-height: 2.9
+
+grafico.directores
+```
+
+Christopher Nolan encabeza la calificación ajustada con ocho películas, la mayor cantidad entre los primeros puestos; él y Peter Jackson son los únicos que aparecen en ambos paneles. En ingresos lideran Anthony Russo, con cuatro películas de Marvel, J. J. Abrams y James Cameron, directores de franquicias de acción, aventura y ciencia ficción; esto es coherente con la @tbl-combinaciones, donde esa combinación registra los ingresos medios más altos. Los ingresos no están ajustados por inflación, lo que favorece a las películas recientes, y no miden rentabilidad, pues la base no incluye presupuestos. Al repetir el cálculo con $k = 10$, `r estables.k10` de los 20 primeros puestos de los cuatro rankings se mantienen, por lo que el resultado depende poco del parámetro elegido.
+
+La @fig-generos-anexo muestra la presencia de cada género; no permite inferir preferencias generales fuera de la selección. Entre las 843 películas con Metascore, drama es el género más frecuente, seguido de comedia y aventura. Una película puede pertenecer a varios géneros, por lo que los porcentajes no son aditivos.
 
 ```{r}
 #| label: fig-generos-anexo
-#| fig-cap: "Géneros más frecuentes y calificación IMDb promedio. Fuente: elaboración propia con datos de Kotal (2022)."
+#| fig-cap: "Géneros más frecuentes en las películas con Metascore. Fuente: elaboración propia con datos de Kotal (2022)."
 #| fig-width: 7
 #| fig-height: 3.5
 
@@ -632,9 +574,9 @@ La @fig-critica muestra diferencias entre los promedios de IMDb y Metascore conv
 
 ```{r}
 #| label: fig-critica
-#| fig-cap: "Diferencia entre promedios de IMDb y Metascore por género. Fuente: elaboración propia con datos del conjunto IMDb de Kaggle."
+#| fig-cap: "Diferencia entre promedios de IMDb y Metascore por género. Fuente: elaboración propia con datos de Kotal (2022)."
 #| fig-width: 7
-#| fig-height: 5
+#| fig-height: 5.6
 
 # Compara los promedios de público y crítica por género.
 grafico.diferencia.critica
@@ -854,30 +796,5 @@ kable(
   col.names = c("Genero", "Pelicula", "   ","Genero", "Pelicula", "   ","Genero", "Pelicula")
 )
 ```
-```{r}
-#| label: fig-actores-imdb
-#| fig-cap: "Intérpretes según promedio ajustado de IMDb. Fuente: elaboración propia con datos de Kotal (2022)."
-# Gráfico de protagonistas por calificación
-grafico.actores.rating
-```
-```{r}
-#| label: fig-actores-ingresos
-#| fig-cap: "Intérpretes según ingresos ajustados. Fuente: elaboración propia con datos de Kotal (2022)."
-# Gráfico de protagonistas por ingresos
-grafico.actores.revenue
-```
-```{r}
-#| label: fig-directores-imdb
-#| fig-cap: "Directores según promedio ajustado de IMDb. Fuente: elaboración propia con datos de Kotal (2022)."
-# Gráfico de directores por calificacion
-grafico.directores.rating
-```
-```{r}
-#| label: fig-directores-ingresos
-#| fig-cap: "Directores según ingresos ajustados. Fuente: elaboración propia con datos de Kotal (2022)."
-# Gráfico de directores por ingresos
-grafico.directores.revenue
-```
-Las @fig-actores-imdb, @fig-actores-ingresos, @fig-directores-imdb y @fig-directores-ingresos complementan las tablas de Resultados. Sus valores ajustados no permiten atribuir causalidad al reparto o a la dirección.
 
 
