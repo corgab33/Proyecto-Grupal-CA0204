@@ -186,17 +186,18 @@ grafico.diferencia.critica <- datos.critica %>%
 
 ##Gráficos de protagonistas y directores: -----
 
-#Arma una figura con dos paneles (calificación e ingresos ajustados) con las
-#cinco primeras personas de cada ranking. Las líneas parten del promedio
+#Arma una figura con tres paneles (público, crítica e ingresos ajustados) con
+#las cinco primeras personas de cada ranking. Las líneas parten del promedio
 #general, que es el valor hacia el que la media bayesiana acerca a cada persona.
+
+paneles.ranking <- c("Público", "Crítica", "Ingresos")
 
 grafico.ranking <- function(datos, titulo){
 
   promedios <- tibble(
-    panel = c("Calificación IMDb ajustada (0 a 10)",
-              "Ingresos ajustados (millones US$)"),
-    base = c(mean(df.interpretes.directores$calificacion),
-             mean(df.interpretes.directores$ingresos) / 1e6)
+    panel = paneles.ranking,
+    base = c(media.general.imdb, media.general.metascore,
+             media.general.ingresos / 1e6)
   )
 
   datos.panel <- bind_rows(
@@ -204,58 +205,64 @@ grafico.ranking <- function(datos, titulo){
       arrange(desc(imdb.ajustado)) %>%
       head(5) %>%
       transmute(persona, n, valor = imdb.ajustado,
-                etiqueta = coma(valor),
-                panel = promedios$panel[1]),
+                etiqueta = coma(valor), panel = paneles.ranking[1]),
+    datos %>%
+      arrange(desc(metascore.ajustado)) %>%
+      head(5) %>%
+      transmute(persona, n, valor = metascore.ajustado,
+                etiqueta = coma(valor), panel = paneles.ranking[2]),
     datos %>%
       arrange(desc(ingresos.ajustados)) %>%
       head(5) %>%
       transmute(persona, n, valor = ingresos.ajustados / 1e6,
-                etiqueta = coma(valor, 1),
-                panel = promedios$panel[2])
+                etiqueta = coma(valor, 0), panel = paneles.ranking[3])
   ) %>%
     left_join(promedios, by = "panel") %>%
     group_by(panel) %>%
     mutate(destacado = valor == max(valor)) %>%
     ungroup() %>%
-    mutate(nombre = reorder_within(paste0(persona, " (", n, ")"), valor, panel))
+    mutate(panel = factor(panel, levels = paneles.ranking),
+           nombre = reorder_within(paste0(persona, " (", n, ")"), valor, panel))
 
   datos.panel %>%
     ggplot(aes(x = valor, y = nombre, colour = destacado)) +
     geom_vline(aes(xintercept = base), linetype = "dashed", colour = "grey50") +
-    geom_segment(aes(x = base, xend = valor, yend = nombre), linewidth = 1) +
-    geom_point(size = 2.8) +
-    geom_text(aes(label = etiqueta), hjust = -0.3, size = 3, colour = "grey30") +
-    facet_wrap(~ panel, scales = "free") +
+    geom_segment(aes(x = base, xend = valor, yend = nombre), linewidth = 0.9) +
+    geom_point(size = 2.3) +
+    geom_text(aes(label = etiqueta), hjust = -0.3, size = 2.6, colour = "grey30") +
+    facet_wrap(~ panel, scales = "free", ncol = 3) +
     scale_y_reordered() +
-    scale_x_continuous(expand = expansion(mult = c(0.05, 0.3))) +
+    scale_x_continuous(expand = expansion(mult = c(0.05, 0.4)), n.breaks = 3) +
     scale_colour_manual(values = c(`TRUE` = color.enfasis,
                                    `FALSE` = color.contexto),
                         guide = "none") +
     labs(
       title = titulo,
-      subtitle = paste0("Entre paréntesis, número de películas; la línea punteada ",
-                        "marca el promedio general"),
+      subtitle = paste0("Promedios ajustados: público (IMDb), crítica (Metascore en escala 0 a 10) ",
+                        "e ingresos (millones US$).
+Entre paréntesis, número de películas; ",
+                        "la línea punteada marca el promedio general"),
       x = NULL,
       y = NULL,
       caption = fuente.datos
     ) +
-    tema.informe
+    tema.informe +
+    theme(axis.text = element_text(size = 7.5),
+          strip.text = element_text(size = 8.5),
+          plot.subtitle = element_text(size = 8.5))
 
-}
-
-titulo.ranking <- function(datos){
-  primero.imdb <- datos %>% arrange(desc(imdb.ajustado)) %>% pull(persona) %>% first()
-  primero.ingresos <- datos %>% arrange(desc(ingresos.ajustados)) %>% pull(persona) %>% first()
-  paste0(primero.imdb, " lidera en calificación y ", primero.ingresos,
-         " en ingresos")
 }
 
 #Ambas tablas usan la columna persona para el nombre:
 interpretes.grafico <- interpretes.ranking %>% rename(persona = interprete)
 directores.grafico <- directores.ranking %>% rename(persona = director)
 
-grafico.interpretes <- grafico.ranking(interpretes.grafico,
-                                       titulo.ranking(interpretes.grafico))
+grafico.interpretes <- grafico.ranking(
+  interpretes.grafico,
+  "La crítica premia a estrellas del cine clásico, como Humphrey Bogart"
+)
 
-grafico.directores <- grafico.ranking(directores.grafico,
-                                      titulo.ranking(directores.grafico))
+grafico.directores <- grafico.ranking(
+  directores.grafico,
+  "La crítica premia a directores clásicos, como Hitchcock; el público, a Nolan"
+)
