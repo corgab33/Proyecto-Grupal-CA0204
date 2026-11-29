@@ -212,6 +212,10 @@ directores.ranking <- directores.todos %>% filter(n >= min.peliculas)
 desv.imdb <- sd(df.interpretes.directores$calificacion)
 error.una <- desv.imdb
 error.tres <- desv.imdb / sqrt(min.peliculas)
+
+# Mayor diferencia entre puestos consecutivos del top 5 de intérpretes (IMDb).
+top5.imdb <- sort(interpretes.ranking$imdb.ajustado, decreasing = TRUE)[1:5]
+dif.consecutiva <- max(-diff(top5.imdb))
 actores.una.pelicula <- sum(interpretes.todos$n == 1)
 
 # Primeros intérpretes con al menos tres películas antes de la corrección
@@ -545,7 +549,7 @@ La @fig-interpretes presenta los cinco primeros intérpretes según cada promedi
 grafico.interpretes
 ```
 
-La calificación ajustada la encabeza Elijah Wood, protagonista de la trilogía de *El Señor de los Anillos*, mientras que en ingresos destacan intérpretes ligados a franquicias: Robert Downey Jr. (Marvel) y Daniel Radcliffe (*Harry Potter*). Solo Elijah Wood y Mark Hamill, protagonistas de *El Señor de los Anillos* y *La guerra de las galaxias*, aparecen en ambos paneles: son sagas que combinan buena valoración y alta taquilla. En el resto de los casos, una calificación alta no coincide con ingresos altos. En calificación, las diferencias entre los cinco primeros son de centésimas, menores que el error estándar de `r formato.num(error.tres)` de un promedio con tres películas; por eso, el orden dentro de ese panel es exploratorio. En ingresos, la distancia entre el primero y el resto es mucho mayor que esas variaciones.
+La calificación ajustada la encabeza Elijah Wood, protagonista de la trilogía de *El Señor de los Anillos*, mientras que en ingresos destacan intérpretes ligados a franquicias: Robert Downey Jr. (Marvel) y Daniel Radcliffe (*Harry Potter*). Solo Elijah Wood y Mark Hamill, protagonistas de *El Señor de los Anillos* y *La guerra de las galaxias*, aparecen en ambos paneles: son sagas que combinan buena valoración y alta taquilla. En el resto de los casos, una calificación alta no coincide con ingresos altos. En calificación, las diferencias entre puestos consecutivos son de `r formato.num(dif.consecutiva)` puntos o menos, menores que el error estándar de `r formato.num(error.tres)` de un promedio con tres películas; por eso, el orden dentro de ese panel es exploratorio. En ingresos, la distancia entre el primero y el resto es mucho mayor que esas variaciones.
 
 La @fig-directores muestra el resultado equivalente para directores.
 
