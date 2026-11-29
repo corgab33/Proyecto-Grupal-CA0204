@@ -141,7 +141,7 @@ df <- df %>%
 
 ### Técnicas y herramientas
 
-Los análisis de sinopsis y género usan las 843 películas con Metascore disponible. Para los análisis de intérpretes y directores se requieren tanto calificación IMDb como ingresos disponibles; las estadísticas iniciales y el análisis de duración utilizan las observaciones disponibles para cada variable.
+Los análisis de sinopsis y género usan las 843 películas con Metascore disponible. Para los análisis de intérpretes y directores se requieren calificación IMDb, Metascore e ingresos disponibles; las estadísticas iniciales y el análisis de duración utilizan las observaciones disponibles para cada variable.
 
 #### Análisis de sinopsis
 
@@ -165,27 +165,33 @@ df.interpretes.directores <- df.original %>%
     drop_na(IMDB_Rating, Gross, Star1, Meta_score) %>%
     rename(titulo = Series_Title, calificacion = IMDB_Rating, ingresos = Gross,
            interprete = Star1, director = Director) %>%
-    select(titulo, calificacion, ingresos, interprete, director)
+    mutate(metascore = Meta_score / 10) %>%
+    select(titulo, calificacion, metascore, ingresos, interprete, director)
 
 # Peso del promedio general (k) y mínimo de películas por persona.
 parametro.k <- 4
 min.peliculas <- 3
 
 media.general.imdb <- mean(df.interpretes.directores$calificacion)
+media.general.metascore <- mean(df.interpretes.directores$metascore)
 media.general.ingresos <- mean(df.interpretes.directores$ingresos)
 
 # Promedios ajustados por intérprete (con k = 4 y, para comparar, k = 10).
+# El Metascore se lleva a escala 0 a 10 para compararlo con IMDb.
 interpretes.todos <- df.interpretes.directores %>%
     summarise(
         n = n(),
         media.imdb = mean(calificacion),
+        media.metascore = mean(metascore),
         media.ingresos = mean(ingresos),
         .by = interprete
     ) %>%
     mutate(
         imdb.ajustado = media.bayesiana(n, media.imdb, media.general.imdb, parametro.k),
+        metascore.ajustado = media.bayesiana(n, media.metascore, media.general.metascore, parametro.k),
         ingresos.ajustados = media.bayesiana(n, media.ingresos, media.general.ingresos, parametro.k),
         imdb.k10 = media.bayesiana(n, media.imdb, media.general.imdb, 10),
+        metascore.k10 = media.bayesiana(n, media.metascore, media.general.metascore, 10),
         ingresos.k10 = media.bayesiana(n, media.ingresos, media.general.ingresos, 10)
     )
 
@@ -194,13 +200,16 @@ directores.todos <- df.interpretes.directores %>%
     summarise(
         n = n(),
         media.imdb = mean(calificacion),
+        media.metascore = mean(metascore),
         media.ingresos = mean(ingresos),
         .by = director
     ) %>%
     mutate(
         imdb.ajustado = media.bayesiana(n, media.imdb, media.general.imdb, parametro.k),
+        metascore.ajustado = media.bayesiana(n, media.metascore, media.general.metascore, parametro.k),
         ingresos.ajustados = media.bayesiana(n, media.ingresos, media.general.ingresos, parametro.k),
         imdb.k10 = media.bayesiana(n, media.imdb, media.general.imdb, 10),
+        metascore.k10 = media.bayesiana(n, media.metascore, media.general.metascore, 10),
         ingresos.k10 = media.bayesiana(n, media.ingresos, media.general.ingresos, 10)
     )
 
@@ -228,6 +237,7 @@ interpretes.revisados <- df.original %>%
 # Sensibilidad: puestos del top 5 que se mantienen al usar k = 10.
 estables <- function(datos) {
     sum(rank(-datos$imdb.ajustado) <= 5 & rank(-datos$imdb.k10) <= 5) +
+        sum(rank(-datos$metascore.ajustado) <= 5 & rank(-datos$metascore.k10) <= 5) +
         sum(rank(-datos$ingresos.ajustados) <= 5 & rank(-datos$ingresos.k10) <= 5)
 }
 
@@ -238,7 +248,7 @@ formato.num <- function(x, digitos = 2) {
 }
 ```
 
-Para cada director y primer intérprete listado se calculó un promedio ajustado (media bayesiana) de la calificación IMDb y de los ingresos. El ajuste combina el promedio de la persona con el promedio general de las películas con ambos datos disponibles. El parámetro $k = 4$ equivale a sumar cuatro películas con el promedio general, de modo que las personas con pocas películas se acercan más a él (MetricGate, 2025).
+Para cada director y primer intérprete listado se calculó un promedio ajustado (media bayesiana) de la calificación del público (IMDb), de la crítica (Metascore, llevado a escala 0 a 10) y de los ingresos. El ajuste combina el promedio de la persona con el promedio general de las películas con los tres datos disponibles. El parámetro $k = 4$ equivale a sumar cuatro películas con el promedio general, de modo que las personas con pocas películas se acercan más a él (MetricGate, 2025).
 
 Además, se incluyeron solo las personas con al menos `r min.peliculas` películas en la selección. Con una sola película, el promedio coincide con la calificación de esa obra y no describe una trayectoria; `r actores.una.pelicula` de los `r nrow(interpretes.todos)` primeros intérpretes están en ese caso. Con una desviación estándar de `r formato.num(desv.imdb)` en la calificación IMDb, el error estándar del promedio baja de `r formato.num(error.una)` con una película a `r formato.num(error.tres)` con tres, una reducción cercana al 40 %. Con este criterio se analizan `r nrow(interpretes.ranking)` intérpretes y `r nrow(directores.ranking)` directores.
 
@@ -542,27 +552,27 @@ La @fig-interpretes presenta los cinco primeros intérpretes según cada promedi
 
 ```{r}
 #| label: fig-interpretes
-#| fig-cap: "Primeros intérpretes con mayor calificación IMDb e ingresos ajustados (al menos tres películas, k = 4). Fuente: elaboración propia con datos de Kotal (2022)."
+#| fig-cap: "Primeros intérpretes según la calificación del público, la de la crítica y los ingresos ajustados (al menos tres películas, k = 4). Fuente: elaboración propia con datos de Kotal (2022)."
 #| fig-width: 7
 #| fig-height: 2.9
 
 grafico.interpretes
 ```
 
-La calificación ajustada la encabeza Elijah Wood, protagonista de la trilogía de *El Señor de los Anillos*, mientras que en ingresos destacan intérpretes ligados a franquicias: Robert Downey Jr. (Marvel) y Daniel Radcliffe (*Harry Potter*). Solo Elijah Wood y Mark Hamill, protagonistas de *El Señor de los Anillos* y *La guerra de las galaxias*, aparecen en ambos paneles: son sagas que combinan buena valoración y alta taquilla. En el resto de los casos, una calificación alta no coincide con ingresos altos. En calificación, las diferencias entre puestos consecutivos son de `r formato.num(dif.consecutiva)` puntos o menos, menores que el error estándar de `r formato.num(error.tres)` de un promedio con tres películas; por eso, el orden dentro de ese panel es exploratorio. En ingresos, la distancia entre el primero y el resto es mucho mayor que esas variaciones.
+La calificación del público la encabeza Elijah Wood, protagonista de *El Señor de los Anillos*, mientras que la de la crítica la encabezan figuras del cine clásico de Hollywood: Humphrey Bogart, James Stewart y Cary Grant. Solo Elijah Wood y Henry Fonda aparecen entre los cinco primeros de ambas calificaciones. Este contraste repite el sesgo de supervivencia observado por década: la crítica valora más las obras antiguas que siguen en la selección. En ingresos destacan intérpretes ligados a franquicias, como Robert Downey Jr. (Marvel) y Daniel Radcliffe (*Harry Potter*); Elijah Wood y Mark Hamill (*La guerra de las galaxias*) también figuran entre los primeros del público, pues son sagas que combinan buena valoración y alta taquilla. En la calificación del público, las diferencias entre puestos consecutivos son de `r formato.num(dif.consecutiva)` puntos o menos, menores que el error estándar de `r formato.num(error.tres)` de un promedio con tres películas; por eso, el orden dentro de ese panel es exploratorio.
 
 La @fig-directores muestra el resultado equivalente para directores.
 
 ```{r}
 #| label: fig-directores
-#| fig-cap: "Directores con mayor calificación IMDb e ingresos ajustados (al menos tres películas, k = 4). Fuente: elaboración propia con datos de Kotal (2022)."
+#| fig-cap: "Directores según la calificación del público, la de la crítica y los ingresos ajustados (al menos tres películas, k = 4). Fuente: elaboración propia con datos de Kotal (2022)."
 #| fig-width: 7
 #| fig-height: 2.9
 
 grafico.directores
 ```
 
-Christopher Nolan encabeza la calificación ajustada con ocho películas, la mayor cantidad entre los primeros puestos; él y Peter Jackson son los únicos que aparecen en ambos paneles. En ingresos lideran Anthony Russo, con cuatro películas de Marvel, J. J. Abrams y James Cameron, directores de franquicias de acción, aventura y ciencia ficción; esto es coherente con la @tbl-combinaciones, donde esa combinación registra los ingresos medios más altos. Los ingresos no están ajustados por inflación, lo que favorece a las películas recientes, y no miden rentabilidad, pues la base no incluye presupuestos. Al repetir el cálculo con $k = 10$, `r estables.k10` de los 20 primeros puestos de los cuatro rankings se mantienen, por lo que el resultado depende poco del parámetro elegido.
+Christopher Nolan encabeza la calificación del público con ocho películas, mientras que la crítica favorece a directores clásicos: Alfred Hitchcock, con nueve películas, seguido de Akira Kurosawa, John Huston y Billy Wilder. Solo Kurosawa aparece entre los cinco primeros de ambas calificaciones, y Nolan y Peter Jackson figuran entre los primeros del público y de los ingresos. En ingresos lideran Anthony Russo, con cuatro películas de Marvel, J. J. Abrams y James Cameron, directores de franquicias de acción, aventura y ciencia ficción; esto es coherente con la @tbl-combinaciones, donde esa combinación registra los ingresos medios más altos. Los ingresos no están ajustados por inflación, lo que favorece a las películas recientes, y no miden rentabilidad, pues la base no incluye presupuestos. Al repetir el cálculo con $k = 10$, `r estables.k10` de los 30 primeros puestos de los seis rankings se mantienen, por lo que el resultado depende poco del parámetro elegido.
 
 La @fig-generos-anexo muestra la presencia de cada género; no permite inferir preferencias generales fuera de la selección. Entre las 843 películas con Metascore, drama es el género más frecuente, seguido de comedia y aventura. Una película puede pertenecer a varios géneros, por lo que los porcentajes no son aditivos.
 
