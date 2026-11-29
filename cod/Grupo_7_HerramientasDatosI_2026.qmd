@@ -47,7 +47,7 @@ El conjunto de datos contiene 1000 películas seleccionadas por su calificación
 
 ## Objetivo general
 
-Analizar las características de las películas incluidas en el conjunto de datos de IMDb, mediante técnicas descriptivas y de correlación, para identificar patrones en sus géneros, duración, sinopsis, dirección y reparto, y explorar su relación con las valoraciones del público, la crítica especializada y los ingresos en taquilla.
+Analizar las características de las películas incluidas en el conjunto de datos de IMDb, mediante técnicas descriptivas y de correlación, para identificar patrones en sus géneros, duración, décadas de estreno, sinopsis, dirección y reparto, y explorar su relación con las valoraciones del público, la crítica especializada y los ingresos en taquilla.
 
 ## Metodología
 
