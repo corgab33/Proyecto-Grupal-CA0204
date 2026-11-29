@@ -162,7 +162,7 @@ peliculas.corregidas <- sum(df.original$Star1 %in% codirectores)
 
 df.interpretes.directores <- df.original %>%
     corregir.protagonista() %>%
-    drop_na(IMDB_Rating, Gross, Star1) %>%
+    drop_na(IMDB_Rating, Gross, Star1, Meta_score) %>%
     rename(titulo = Series_Title, calificacion = IMDB_Rating, ingresos = Gross,
            interprete = Star1, director = Director) %>%
     select(titulo, calificacion, ingresos, interprete, director)
