@@ -99,7 +99,7 @@ analizar.par <- function(data, palabra1, palabra2){
   
 }
 
-##Funciones analizar genero: ----
+##Funciones análisis de genero: ----
 
 #Funcion analiza género único:
 analizar.genero.unico <- function(data, genero){
@@ -179,3 +179,27 @@ analizar.genero <- function(data, genero){
   )
   
 }
+
+## Funciones analizar correlaciones: ----
+
+#Funcion crea una lista con la tabla y matriz de las correlaciones entre variables:
+
+crear.lista.corr <- function(datos, decimales = 3) {
+  
+  # Seleccionar columnas numéricas, excluyendo id
+  datos.num <- datos[, sapply(datos, is.numeric) &
+                       names(datos) != "id", drop = FALSE]
+  
+  # Calcular la matriz de correlaciones de Pearson
+  matriz <- cor(
+    datos.num,
+    method = "pearson",
+    use = "pairwise.complete.obs"
+  )
+  
+  return(list(as.data.frame(round(matriz, decimales)), matriz))
+}
+
+
+
+
