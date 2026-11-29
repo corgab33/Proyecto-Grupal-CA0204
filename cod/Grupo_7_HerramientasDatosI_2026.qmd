@@ -240,6 +240,10 @@ Además, se incluyeron solo las personas con al menos `r min.peliculas` películ
 
 En las películas codirigidas, la base registra a los codirectores en las primeras posiciones del reparto. Como el análisis solo incluye personas con al menos tres películas, se revisó la lista de los `r nrow(interpretes.revisados)` primeros intérpretes que cumplen esa condición: tres de ellos (Joe Russo, Ethan Coen y John Musker) son codirectores y no intérpretes. En sus `r peliculas.corregidas` películas se tomó como primer intérprete al primer actor del reparto. Para evaluar la sensibilidad del orden, el cálculo se repitió con $k = 10$.
 
+### Análisis de correlación
+
+Se construyó una **matriz de correlaciones** de Pearson entre las variables cuantitativas, utilizando las observaciones disponibles para cada par de variables. Posteriormente, se analizó la discrepancia entre las valoraciones del público y la crítica especializada, reescalando Meta Score mediante su división entre diez. Se calcularon las correlaciones de dicha diferencia y su valor absoluto con el año de estreno, los votos y la taquilla para estudiar la dirección y magnitud de las discrepancias, respectivamente. Se aplicó una transformación logarítmica a los votos y la taquilla para reducir su asimetría y la influencia potencial de los valores extremos. El análisis es descriptivo y exploratorio, por lo que las asociaciones identificadas no implican causalidad.
+
 ## Resultados
 
 <!-- Mínimo 50 % del informe. Cada figura o tabla: hallazgo, evidencia, interpretación e implicación para el objetivo. -->
@@ -701,6 +705,54 @@ res.interseccion %>%
 ```
 Los géneros individuales y las combinaciones exactas describen agrupaciones distintas. Los promedios deben interpretarse considerando el tamaño de cada grupo y los ingresos faltantes; tamaños semejantes no garantizan que una comparación sea más confiable. La etiqueta *War* aparece en 45 de las 843 películas analizadas y no es equivalente a la presencia de la palabra *war* en una sinopsis.
 
+### Análisis de correlaciones
+```{r}
+source("05_analisis_de_correlacion.R")
+```
+
+
+La @tbl-correlaciones muestra que las **películas más votadas** tienden a recibir **mejores valoraciones** en IMDb (0,587) y generar **mayores ingresos** en taquilla (0,555), mientras que la crítica especializada presenta asociaciones prácticamente nulas con ambas variables. El año de estreno se relaciona **negativamente con las calificaciones**, especialmente con Meta Score (−0,339), lo que sugiere una valoración más favorable de las películas antiguas. Finalmente, la **débil asociación** entre IMDb y Meta Score (0,269) refleja diferencias en los patrones de valoración, motivando un análisis más detallado de las discrepancias entre ambas evaluaciones.
+
+```{r}
+#| label: tbl-correlaciones
+#| tbl-cap: "Matriz de correlaciones lineales entre variables. Fuente: Kotal (2022)."
+
+nombres <- c("Año de estreno", "IMDb", "Meta Score",
+             "Votos", "Taquilla")
+
+tabla.corr %>%
+  as.data.frame() %>%
+  setNames(nombres) %>%
+  `rownames<-`(nombres) %>%
+  knitr::kable(
+    digits = 3,
+    align = "r",
+    row.names = TRUE
+  )
+
+```
+
+  
+
+La @tbl-corr-discrepancia muestra que respecto a la **dirección de las discrepancias**, las correlaciones positivas con el año de estreno (0,319) y el logaritmo de los votos (0,167) sugieren que las películas más recientes y populares tienden a recibir valoraciones relativamente más favorables del público respecto a la crítica especializada. En contraste, la correlación prácticamente nula con el logaritmo de la taquilla (0,061) indica que la recaudación no está claramente asociada con una valoración más favorable de uno u otro evaluador.
+
+En cuanto a la **magnitud de las discrepancias**, las correlaciones con el año de estreno (−0,076) y el logaritmo de los votos (−0,0002) indican que la antigüedad y la popularidad apenas presentan una asociación lineal con el grado de desacuerdo. Por su parte, la correlación negativa débil con el logaritmo de la taquilla (−0,130) sugiere que las películas con mayores ingresos tienden a presentar calificaciones ligeramente más próximas entre ambas evaluaciones.
+
+```{r}
+#| label: tbl-corr-discrepancia
+#| tbl-cap: "Correlaciones con la dirección y magnitud de las discrepancias entre valoraciones. Fuente: Kotal (2022)."
+
+knitr::kable(
+  tabla.corr.discrepancia,
+  col.names = c(
+    "Dirección (discrepancia)",
+    "Magnitud (discrepancia absoluta)"
+  ),
+  row.names = TRUE,
+  digits = 4,
+  align = "r"
+)
+```
 ### Síntesis de resultados
 
 La correlación entre IMDb y Metascore fue 0,27 en 843 películas con ambas puntuaciones. Las combinaciones frecuentes muestran diferencias entre valoración e ingresos: animación, aventura y comedia destaca en las tres medidas, pero no se definió un criterio para declararla una fórmula ganadora. Los grupos de duración y década también difieren en tamaño y promedio.
