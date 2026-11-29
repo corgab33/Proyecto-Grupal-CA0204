@@ -60,6 +60,45 @@ grafico.duracion <- indicadores.duracion %>%
   tema.informe
 
 
+##Gráfico de décadas: -----
+
+#Público (IMDb) y crítica (Metascore llevado a escala 0 a 10) por década. Se
+#resalta la crítica, que es la serie que cambia; el público queda en gris.
+
+datos.decadas <- bind_rows(
+  resumen.decadas %>%
+    transmute(decada, valor = imdb, serie = "Público"),
+  resumen.decadas %>%
+    transmute(decada, valor = metascore / 10, serie = "Crítica")
+)
+
+etiquetas.decadas <- datos.decadas %>%
+  filter(decada == max(decada)) %>%
+  mutate(ajuste = if_else(serie == "Crítica", -0.6, 1.6))
+
+grafico.decadas <- datos.decadas %>%
+  ggplot(aes(x = decada, y = valor, colour = serie)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 2) +
+  geom_text(data = etiquetas.decadas, aes(label = serie, vjust = ajuste),
+            hjust = -0.2, size = 3.3, fontface = "bold") +
+  scale_colour_manual(values = c(Público = "grey55", Crítica = color.enfasis),
+                      guide = "none") +
+  scale_x_continuous(breaks = resumen.decadas$decada,
+                     labels = paste0(resumen.decadas$decada, "s"),
+                     expand = expansion(mult = c(0.03, 0.12))) +
+  scale_y_continuous(labels = function(x) coma(x, 1)) +
+  labs(
+    title = "La crítica valora más los clásicos; el público, casi igual en todas las décadas",
+    subtitle = "Calificación promedio por década de estreno: público (IMDb) y crítica (Metascore / 10)",
+    x = "Década de estreno",
+    y = "Calificación promedio",
+    caption = fuente.datos
+  ) +
+  tema.informe +
+  theme(panel.grid.major.y = element_line(colour = "grey90"))
+
+
 ##Gráficos análisis género: -----
 
 #Representatividad por género: se resalta el género más frecuente.
