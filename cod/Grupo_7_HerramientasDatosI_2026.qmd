@@ -10,7 +10,7 @@ author: |-
   Jean Carlo Sanabria Martínez — C37241 \
   Profesor: Luis Alberto Juárez Potoy
 
-date: 2026-11-06
+date: 2026-11-29
 date-format: long
 lang: es
 
