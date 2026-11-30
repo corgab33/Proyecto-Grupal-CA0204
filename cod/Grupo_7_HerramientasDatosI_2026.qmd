@@ -1,13 +1,14 @@
 ---
 title: "Cine en datos: valoración, crítica y taquilla en IMDb"
-subtitle: "Universidad de Costa Rica — CA0204 Herramientas de Datos I — Cine en datos"
+subtitle: "Universidad de Costa Rica — CA0204 Herramientas de Datos I"
 
 author: |-
   José Gabriel Coronel Cascante — C5E486 \
   Gabriel Jop Baltodano — C5G338 \
   Lemuel Méndez Hidalgo — C24750 \
   Andrés Salas Acuña — C37104 \
-  Jean Carlo Sanabria Martínez — C37241
+  Jean Carlo Sanabria Martínez — C37241 \
+  Profesor: Luis Alberto Juárez Potoy
 
 date: 2026-11-06
 date-format: long
@@ -33,6 +34,10 @@ editor:
   markdown: 
     wrap: 72
 ---
+
+```{=typst}
+#set figure(placement: none)
+```
 
 ## Introducción
 
@@ -149,7 +154,7 @@ Las sinopsis se separaron en palabras completas y se excluyeron palabras comunes
 
 Para cada palabra o par se resumieron la cantidad y el porcentaje de películas en que aparecen, junto con sus calificaciones promedio de IMDb y Metascore.
 
-#### Análisis género:
+#### Análisis género
 
 Se separaron los géneros de cada película y se calcularon frecuencias y promedios tanto para géneros individuales como para combinaciones exactas. Una película puede pertenecer a varios géneros individuales.
 
@@ -248,13 +253,13 @@ formato.num <- function(x, digitos = 2) {
 }
 ```
 
-Para cada director y primer intérprete listado se calculó un promedio ajustado (media bayesiana) de la calificación del público (IMDb), de la crítica (Metascore, llevado a escala 0 a 10) y de los ingresos. El ajuste combina el promedio de la persona con el promedio general de las películas con los tres datos disponibles. El parámetro $k = 4$ equivale a sumar cuatro películas con el promedio general, de modo que las personas con pocas películas se acercan más a él (MetricGate, 2025).
+Para cada director y primer intérprete se calculó una media bayesiana de IMDb, Metascore (reescalado de 0 a 10) e ingresos, utilizando las películas con los tres datos disponibles. Se empleó $k = 4$, equivalente a incorporar cuatro películas con el promedio general, moderando los resultados de personas con pocas observaciones (MetricGate, 2025).
 
-Además, se incluyeron solo las personas con al menos `r min.peliculas` películas en la selección. Con una sola película, el promedio coincide con la calificación de esa obra y no describe una trayectoria; `r actores.una.pelicula` de los `r nrow(interpretes.todos)` primeros intérpretes están en ese caso. Con una desviación estándar de `r formato.num(desv.imdb)` en la calificación IMDb, el error estándar del promedio baja de `r formato.num(error.una)` con una película a `r formato.num(error.tres)` con tres, una reducción cercana al 40 %. Con este criterio se analizan `r nrow(interpretes.ranking)` intérpretes y `r nrow(directores.ranking)` directores.
+Se incluyeron únicamente personas con al menos `r min.peliculas` películas, dado que una sola obra no permite caracterizar una trayectoria y que utilizar tres observaciones reduce el error estándar del promedio aproximadamente un 40 %. Con este criterio se analizaron `r nrow(interpretes.ranking)` intérpretes y `r nrow(directores.ranking)` directores.
 
-En las películas codirigidas, la base registra a los codirectores en las primeras posiciones del reparto. Como el análisis solo incluye personas con al menos tres películas, se revisó la lista de los `r nrow(interpretes.revisados)` primeros intérpretes que cumplen esa condición: tres de ellos (Joe Russo, Ethan Coen y John Musker) son codirectores y no intérpretes. En sus `r peliculas.corregidas` películas se tomó como primer intérprete al primer actor del reparto. Para evaluar la sensibilidad del orden, el cálculo se repitió con $k = 10$.
+Asimismo, se corrigió la clasificación errónea de tres codirectores (Joe Russo, Ethan Coen y John Musker), seleccionando al primer actor del reparto en sus `r peliculas.corregidas` películas. Finalmente, se repitió el cálculo con $k = 10$ para evaluar la sensibilidad del orden obtenido.
 
-### Análisis de correlación
+#### Análisis de correlación
 
 Se construyó una **matriz de correlaciones** de Pearson entre las variables cuantitativas, utilizando las observaciones disponibles para cada par de variables. Posteriormente, se analizó la discrepancia entre las valoraciones del público y la crítica especializada, reescalando Meta Score mediante su división entre diez. Se calcularon las correlaciones de dicha diferencia y su valor absoluto con el año de estreno, los votos y la taquilla para estudiar la dirección y magnitud de las discrepancias, respectivamente. Se aplicó una transformación logarítmica a los votos y la taquilla para reducir su asimetría y la influencia potencial de los valores extremos. El análisis es descriptivo y exploratorio, por lo que las asociaciones identificadas no implican causalidad.
 
@@ -335,7 +340,7 @@ La @tbl-generos muestra que una película puede pertenecer a más de un género.
 ```{r}
 #| echo: false
 #| label: tbl-generos
-#| tbl-cap: "Géneros más frecuentes en el conjunto original. Fuente: Kotal (2022)."
+#| tbl-cap: "Los cinco géneros más frecuentes en el conjunto original. Fuente: Kotal (2022)."
 
 generos <- strsplit(
   as.character(df.original$Genre),
@@ -347,7 +352,7 @@ generos <- unlist(generos)
 generos <- data.frame(Genre = generos) %>%
   filter(!is.na(Genre), Genre != "") %>%
   count(Genre, sort = TRUE) %>% 
-  head(8)
+  head(5)
 
 knitr::kable(
   generos,
@@ -380,7 +385,6 @@ knitr::kable(
   caption = "Los ocho directores con mayor número de películas en el conjunto de datos."
 )
 ```
-
 La @tbl-faltantes muestra las variables con observaciones faltantes después de la preparación.
 
 ```{r}
@@ -446,6 +450,8 @@ knitr::kable(indicadores,
              col.names = c("Indicador", "Valor"))
 
 ```
+
+
 
 ### Resultados de la metodología
 
@@ -525,13 +531,14 @@ source("03_graficos.R")
 ```
 
 
-La @fig-decadas compara la calificación del público y la de la crítica según la década de estreno. La selección se concentra en las décadas recientes: 2000 y 2010 reúnen 237 y 242 películas, lo que describe la composición de la selección y no la producción total de cada década. La calificación IMDb se mantiene casi constante, entre 7,9 y 8,1, mientras que el Metascore baja de más de 90 puntos en las películas de 1930 a 1950 a 74 en las de 2000. La correlación entre el año de estreno y el Metascore es de `r formato.num(cor.anio.meta)`, frente a `r formato.num(cor.anio.imdb)` con IMDb.
+La @fig-decadas compara la calificación del público y la de la crítica según la década de estreno. La selección se concentra en las décadas recientes: 2000 y 2010 reúnen 237 y 242 películas, lo que describe la composición de la selección y no la producción total de cada década. La calificación IMDb se mantiene casi constante, entre 7,9 y 8,1, mientras que el Metascore baja de más de 90 puntos en las películas de 1930 a 1950 a 74 en las de 2000. 
 
 ```{r}
 #| label: fig-decadas
 #| fig-cap: "Calificación promedio del público y de la crítica por década de estreno. Fuente: elaboración propia con datos de Kotal (2022)."
-#| fig-width: 7
-#| fig-height: 3.3
+#| fig-width: 6.7
+#| fig-height: 3.0
+
 
 grafico.decadas
 ```
@@ -583,8 +590,9 @@ La @fig-generos-anexo muestra la presencia de cada género; no permite inferir p
 ```{r}
 #| label: fig-generos-anexo
 #| fig-cap: "Géneros más frecuentes en las películas con Metascore. Fuente: elaboración propia con datos de Kotal (2022)."
-#| fig-width: 7
-#| fig-height: 3.5
+#| fig-width: 6.5
+#| fig-height: 3
+
 
 # Presenta la proporción de películas y el promedio IMDb por género.
 grafico.gen.representativos
@@ -655,11 +663,9 @@ La palabra *war* aparece en aproximadamente el 6 % de las 843 sinopsis analizada
 
 seleccion <- c(
   "family",
-  "father",
   "son",
   "friends",
   "woman",
-  "girl",
   "boy"
 )
 
